@@ -15,7 +15,7 @@
   <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>0.1.289 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名</sub></p>
+<p align="center"><sub>0.1.290 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名</sub></p>
 
 <p align="center">
   <img src="shots/zh/work.png" alt="Leswi 主窗口，右侧工作进度展开：GPT 和 DeepSeek 同时在干活，Codex → DeepSeek → Claude 接力到第 2/3 棒" width="900"><br>
@@ -185,7 +185,7 @@
 
 ## 安装和接入成员
 
-1. 到 [Releases](https://github.com/FarmerPo/Leswi/releases/latest) 下载 `Leswi-Setup-0.1.289-x64.exe`，运行后一路点「下一步」。默认装在你自己的用户目录，不需要管理员权限。
+1. 到 [Releases](https://github.com/FarmerPo/Leswi/releases/latest) 下载 `Leswi-Setup-0.1.290-x64.exe`，运行后一路点「下一步」。默认装在你自己的用户目录，不需要管理员权限。
 2. 安装时会问要不要下载语音（Qwen TTS），默认勾上。用不到朗读可以取消，以后在设置里补装。
 3. 第一次打开会让你先加第一个 AI 成员，加好就能开始聊。
 

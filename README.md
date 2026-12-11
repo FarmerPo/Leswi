@@ -15,7 +15,7 @@
   <a href="README.zh-CN.md">中文</a>
 </p>
 
-<p align="center"><sub>0.1.289 · Windows 10 / 11 (64-bit) · about 717 MB · installer not signed</sub></p>
+<p align="center"><sub>0.1.290 · Windows 10 / 11 (64-bit) · about 717 MB · installer not signed</sub></p>
 
 <p align="center">
   <img src="shots/en/work.png" alt="Leswi's main window with the Work progress column open: GPT and DeepSeek working at the same time, a Codex → DeepSeek → Claude handoff at step 2 of 3" width="900"><br>
@@ -173,7 +173,7 @@ It doesn't just tell you how. It does it.
 
 ## Install and connect members
 
-1. Download `Leswi-Setup-0.1.289-x64.exe` from [Releases](https://github.com/FarmerPo/Leswi/releases/latest), run it and click "Next" through it. It installs into your user folder by default; no admin rights needed.
+1. Download `Leswi-Setup-0.1.290-x64.exe` from [Releases](https://github.com/FarmerPo/Leswi/releases/latest), run it and click "Next" through it. It installs into your user folder by default; no admin rights needed.
 2. It asks whether to download the voice model (Qwen TTS), ticked by default. Untick it if you don't need read-aloud; you can add it later in Settings.
 3. On first launch you're asked to add your first AI member. Once it's connected, start chatting.
 
