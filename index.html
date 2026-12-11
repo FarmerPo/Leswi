@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- 默认英文；中文写在各元素的 data-zh 里，右上角切换由 lang.js 换字 -->
-<title data-zh="Leswi · 几家 AI 和你待在同一个群里">Leswi · Several AIs in one group chat with you</title>
-<meta name="description" content="Leswi is a Windows desktop app where Claude, Codex, GPT, DeepSeek and others share one group chat with you, remember what you talked about before, and can work directly on projects on your computer." data-zh="Leswi 是一个 Windows 桌面软件：Claude、Codex、GPT、DeepSeek 等几家 AI 在同一个群里和你聊天、干活，记得以前聊过的事，还能直接改你电脑上的项目。">
+<!-- 默认英文；中文写在各元素的 data-zh 里，右上角切换由 lang.js 换字。文案底稿：GPT《Leswi_核心卖点与首页文案_中文底稿_v2.md》 -->
+<title data-zh="Leswi · 别让 AI 每隔一段时间，就重新认识你">Leswi · Stop making your AI meet you all over again</title>
+<meta name="description" content="Leswi is a Windows desktop app where Claude, Codex, GPT and DeepSeek share one group chat with you, keep every word of your history, work in parallel, review each other's work, and play characters built from your real chats." data-zh="Leswi 是一个 Windows 桌面软件：Claude、Codex、GPT、DeepSeek 在同一个群里和你聊天、并行干活、互相审核，保留每一句原话，还能照真实聊天记录扮演角色。">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script src="lang.js" defer></script>
@@ -19,13 +19,13 @@
       <span>Leswi</span>
     </a>
     <nav class="top-nav">
-      <a href="#what" data-zh="能做什么">Features</a>
+      <a href="#proof" data-zh="实测">Proof</a>
+      <a href="#memory" data-zh="记忆">Memory</a>
+      <a href="#team" data-zh="多 AI 协作">Team</a>
+      <a href="#roleplay" data-zh="角色扮演">Role-play</a>
       <a href="#install" data-zh="安装">Install</a>
-      <a href="#import" data-zh="导入聊天">Import chats</a>
-      <a href="#companion" data-zh="陪伴区">Companions</a>
       <a href="#faq" data-zh="常见问题">FAQ</a>
     </nav>
-    <!-- 仓库建好后，把 href 换成 Releases 页面地址 -->
     <a class="btn btn-small" href="https://github.com/FarmerPo/Leswi/releases/latest" data-release-link data-zh="下载">Download</a>
     <button class="lang" type="button" id="lang-toggle" aria-label="切换到中文" data-zh-aria="Switch to English" data-zh="EN">中文</button>
   </div>
@@ -34,101 +34,238 @@
 <main>
 
 <section class="hero">
-  <div class="wrap hero-grid">
+  <div class="wrap">
     <div class="hero-copy">
-      <h1 data-zh="几家 AI，<br>和你在同一个群里。">Several AIs.<br>One group chat.</h1>
-      <p class="lead" data-zh="Claude、Codex、GPT、DeepSeek 可以同时在场。它们记得你们以前聊过的事，隔几天回来也能接着说，还能直接帮你改电脑上的项目。">Claude, Codex, GPT and DeepSeek can all be in the room at once. They remember what you talked about before, pick up where you left off days later, and can work directly on projects on your computer.</p>
+      <p class="pillars" data-zh="几乎无限的长期上下文 · 多 AI 并行协作 · 角色扮演力 MAX">Near-unlimited long-term context · Many AIs working in parallel · Role-play MAX</p>
+      <h1 data-zh="别让 AI 每隔一段时间，<br>就重新认识你。">Stop making your AI<br>meet you all over again.</h1>
+      <p class="lead" data-zh="GPT、Claude、Codex、DeepSeek 不只是出现在同一个窗口里。它们带着记忆、经验和各自的经历，一起把事情做下去。">GPT, Claude, Codex and DeepSeek don't just share a window. They bring their memory, their experience and their own history, and they get the work done together.</p>
       <div class="actions">
         <a class="btn" href="https://github.com/FarmerPo/Leswi/releases/latest" data-release-link data-zh="下载 Windows 版">Download for Windows</a>
-        <a class="link" href="#what" data-zh="先看看能做什么">See what it does</a>
+        <a class="link" href="#proof" data-zh="看实机数据">See the real numbers</a>
       </div>
       <p class="meta" data-zh="0.1.289 · Windows 10 / 11（64 位）· 约 717 MB">0.1.289 · Windows 10 / 11 (64-bit) · about 717 MB</p>
     </div>
 
-    <figure class="app" aria-label="Leswi interface sketch" data-zh-aria="Leswi 界面示意">
-      <div class="app-bar">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="app-title">Leswi</span>
-      </div>
-      <div class="app-body">
-        <aside class="app-side">
-          <p class="side-label" data-zh="空间">Spaces</p>
-          <p class="side-item is-on" data-zh="毕业论文">Thesis</p>
-          <p class="side-sub" data-zh="附栏 · 查文献">Side: sources</p>
-          <p class="side-item" data-zh="家里的账">Home budget</p>
-          <p class="side-item" data-zh="周末旅行">Weekend trip</p>
-        </aside>
-        <div class="app-chat">
-          <div class="msg msg-user">
-            <p data-zh="上周定的那个目录结构，接着把第三章拆出来吧">Using the outline we settled last week, split chapter 3 out next.</p>
-          </div>
-          <div class="msg">
-            <span class="who"><b class="tag">CL</b>Claude</span>
-            <p class="recall" data-zh="翻了第 41 章 · 12/03">Looked back · chat from Dec 3</p>
-            <p data-zh="记得，那次定的是按实验分文件夹、图表单独放。第三章拆成「实验设计」和「数据」两个文件，图表说明单独放。改之前已经建了存档点。">Right, we agreed on one folder per experiment, with figures kept apart. Chapter 3 becomes two files, "Methods" and "Data", with figure notes on their own. A checkpoint is saved before any change.</p>
-          </div>
-          <div class="msg">
-            <span class="who"><b class="tag">CO</b>Codex</span>
-            <div class="change">
-              <p class="change-head"><span class="change-title" data-zh="改了 4 个文件">Changed 4 files</span><span class="change-undo" data-zh="可退回">Revertible</span></p>
-              <p class="file" data-zh="chapters/ch3/3.1-实验设计.md">chapters/ch3/3.1-methods.md</p>
-              <p class="file" data-zh="chapters/ch3/3.2-数据.md">chapters/ch3/3.2-data.md</p>
-              <p class="file">figures/ch3/README.md</p>
-              <p class="file">main.tex</p>
-            </div>
-          </div>
-          <div class="app-input">
-            <span data-zh="@ 谁谁回答，不 @ 就按「自动」来">@ someone to have them answer; otherwise "Auto" decides</span>
-          </div>
-        </div>
-      </div>
+    <dl class="stats">
+      <div><dt data-zh="连续使用">In daily use</dt><dd data-zh="46 天">46 days</dd></div>
+      <div><dt data-zh="聊天记录">Chat history</dt><dd data-zh="510 万字符">5.1M characters</dd></div>
+      <div><dt data-zh="消息">Messages</dt><dd>10,488</dd></div>
+      <div><dt data-zh="成员 Token 缓存命中率">Token cache hit rate</dt><dd data-zh="约 95%">~95%</dd></div>
+    </dl>
+
+    <figure class="shot shot-hero">
+      <a href="shots/en/work.png" data-zh-href="shots/zh/work.png"><img src="shots/en/work.png" data-zh-src="shots/zh/work.png" width="1600" height="900"
+        alt="Leswi's main window with the Work progress column open: GPT and DeepSeek working at the same time, a Codex → DeepSeek → Claude handoff at step 2 of 3"
+        data-zh-alt="Leswi 主窗口，右侧工作进度展开：GPT 和 DeepSeek 同时在干活，Codex → DeepSeek → Claude 接力到第 2/3 棒"></a>
+      <figcaption data-zh="右边是「工作进度」：谁在干什么、到了哪一步、下一棒交给谁，一眼看清。0.1.289 实际界面，空间和聊天是编的示例。">The "Work progress" column on the right: who is doing what, which stage they're at, and who takes over next. Real 0.1.289 window; the spaces and chats are made-up examples.</figcaption>
     </figure>
   </div>
 </section>
 
-<section id="what" class="block">
+<section id="proof" class="block">
   <div class="wrap">
-    <p class="chap" data-zh="第 1 章">Chapter 1</p>
-    <h2 data-zh="它能做什么">What it does</h2>
-    <div class="cols">
-      <div>
-        <h3 data-zh="一个群里好几家 AI">Several AIs in one chat</h3>
-        <p data-zh="@ 谁谁回答。不 @ 的时候按你选的回答方式来：自动接话、勾选的成员各答一遍，或者几位一起商量、由一位写定稿。">@ a member and they answer. Without an @, your chosen reply mode takes over: someone picks it up automatically, each selected member answers, or a few discuss and one writes the final version.</p>
-      </div>
-      <div>
-        <h3 data-zh="聊久了也不忘">Remembers long conversations</h3>
-        <p data-zh="说过的话原样存在你自己的电脑上，自动整理成一章一章的。成员需要时会自己翻以前的记录。">Everything said is kept word for word on your own computer and sorted into chapters automatically. Members look back through it themselves when they need to.</p>
-      </div>
-      <div>
-        <h3 data-zh="把以前的聊天带进来">Bring your old chats</h3>
-        <p data-zh="在 ChatGPT、Claude 网页上聊过的记录可以导入。导进来以后，成员会记得里面的事，接着往下聊。">Import conversations from the ChatGPT or Claude websites. Once imported, members remember what happened in them and carry on from there.</p>
-      </div>
-      <div>
-        <h3 data-zh="直接改你的项目">Works on your projects</h3>
-        <p data-zh="给它一个文件夹，它可以改文件、跑命令。每次改之前自动存档，改坏了能退回。">Give it a folder and it can edit files and run commands. A checkpoint is saved before every change, so anything that breaks can be reverted.</p>
-      </div>
-      <div>
-        <h3 data-zh="陪伴区">Companion area</h3>
-        <p data-zh="和干活的工作区分开。AI 读完你以前的聊天，写出一张角色卡，照着那个人的性格和说话方式陪你聊。">Kept apart from the work area. An AI reads your past chats, writes a character card, and talks with you in that person's personality and voice.</p>
-      </div>
-      <div>
-        <h3 data-zh="附栏">Side threads</h3>
-        <p data-zh="空间旁边点「＋」另开一条附栏，记忆是同一份，上下文和主栏分开，适合同时聊几件事。">Click "+" next to a space to open a side thread. Memory is shared, but the context stays separate from the main thread, so you can follow several topics at once.</p>
+    <p class="chap" data-zh="实测">Proof</p>
+    <h2 data-zh="46 天，500 多万字。<br>没卡顿，没忘事。">46 days. Over 5 million characters.<br>No lag. Nothing forgotten.</h2>
+    <p class="intro" data-zh="不是刚装好、在空白对话里演示五分钟。这是开发者每天聊天、开发、返工、换成员，连续用了 46 天的现场。聊天还在继续，过去的积累也一直能用。">This isn't a five-minute demo in a fresh, empty chat. It's the developer's own space after 46 straight days of chatting, building, reworking and switching members. The conversation keeps going, and everything before it is still usable.</p>
+
+    <div class="proof">
+      <figure class="shot shot-real">
+        <a href="shots/real/stats.png"><img src="shots/real/stats.png" width="600" height="187" loading="lazy"
+          alt="Leswi Stats: together for 46 days, 5.1M characters, 10488 messages, 1127 chapters" data-zh-alt="Leswi 统计：在一起 46 天，510 万字符，10488 条消息，1127 个章节"></a>
+        <figcaption data-zh="开发者自己的空间，软件「统计」页原图（全部时间）。">The developer's own space: the app's Stats page, all time.</figcaption>
+      </figure>
+      <div class="proof-text">
+        <h3 data-zh="不只记得久，成员 Token 缓存命中率约 95%">Remembers long, and ~95% of member tokens hit the cache</h3>
+        <p data-zh="不是只给一个总数，三位成员的数据直接摆出来：">Not one blended number. Here are the three members, straight from the usage screen:</p>
+        <div class="hits">
+          <div><b>96.2%</b><span>Codex</span></div>
+          <div><b>94.6%</b><span>Claude</span></div>
+          <div><b>95.8%</b><span>DeepSeek</span></div>
+        </div>
+        <p class="fine" data-zh="「约 95%」是对这三项截图数据的概括，不是按用量加权的整体值，也不是记忆准确率或省钱比例。字符数是字符，不是 Token。">"About 95%" summarizes these three readings. It isn't a usage-weighted total, a memory-accuracy score or a cost saving. Characters are characters, not tokens.</p>
       </div>
     </div>
+    <figure class="shot shot-usage">
+      <a href="shots/real/usage.png"><img src="shots/real/usage.png" width="921" height="726" loading="lazy"
+        alt="Leswi Settings, Usage: daily token chart and per-member cache hit rings, Codex 96.2%, Claude 94.6%, DeepSeek 95.8%"
+        data-zh-alt="Leswi 设置里的用量页：每日 Token 柱状图和各成员缓存命中率，Codex 96.2%、Claude 94.6%、DeepSeek 95.8%"></a>
+      <figcaption data-zh="设置 → 用量，开发者实机原图。圆环是每位成员的缓存命中率。">Settings → Usage on the developer's machine, unedited. The rings show each member's cache hit rate.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="memory" class="block block-alt">
+  <div class="wrap two">
+    <div>
+      <p class="chap" data-zh="记忆">Memory</p>
+      <h2 data-zh="单个 AI 的上下文有上限，<br>你们的经历不必跟着清空。">One model's context has a limit.<br>Your history doesn't have to reset with it.</h2>
+      <p data-zh="对话长了，不用再开个新窗口，从头交代你是谁、项目做到哪、之前否掉了什么。Leswi 保留聊天原文和工作记录，成员需要时自己去查，把过去接到现在。">When a chat gets long, you don't open a new window and explain all over again who you are, where the project stands and what you already ruled out. Leswi keeps the original chat and the work log, and members look things up themselves when they need to.</p>
+      <p class="punch" data-zh="30 天前说过的话，不必靠你重新说一遍。">What you said 30 days ago, you shouldn't have to say again.</p>
+    </div>
+    <ul class="ticks">
+      <li data-zh="<b>原话保留。</b>不用一份压缩摘要替代全部历史。">Every word is kept. <b>No compressed summary replaces your history.</b></li>
+      <li data-zh="<b>查得到出处。</b>能翻回章节和当时的原话，不只是听 AI 说一句「我记得」。"><b>Look it up, don't take its word.</b> Members pull up the chapter and the exact message, not just "I remember".</li>
+      <li data-zh="<b>后来的人也有据可查。</b>以前的决定、要求和工作过程，新成员一样能看。"><b>Newcomers can check too.</b> Past decisions, requests and how the work was done stay on record for every member.</li>
+      <li data-zh="<b>附栏分开聊。</b>空间旁点「＋」另开一条附栏，记忆共用，上下文分开。"><b>Side threads.</b> Click "+" next to a space for a separate thread. Memory is shared, context is not.</li>
+    </ul>
+  </div>
+  <div class="wrap">
+    <figure class="shot">
+      <a href="shots/en/thread.png" data-zh-href="shots/zh/thread.png"><img src="shots/en/thread.png" data-zh-src="shots/zh/thread.png" width="1280" height="800" loading="lazy"
+        alt="A side thread called Sources under the Thesis space" data-zh-alt="「毕业论文」空间下的附栏「查文献」"></a>
+      <figcaption data-zh="附栏「查文献」：和主栏共用记忆，聊的内容分开。">A side thread, "Sources": same memory as the main thread, its own conversation.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="team" class="block">
+  <div class="wrap">
+    <p class="chap" data-zh="多 AI 协作">Team</p>
+    <h2 data-zh="不是你来回搬话，<br>是 AI 真正分头干活。">You stop being the messenger.<br>The AIs actually split the work.</h2>
+    <p class="intro" data-zh="分好任务，成员同时推进各自那份。需要衔接的按接力安排往下走；需要验收的改动，交给另一位成员检查。">Hand out the tasks and members push their parts forward at the same time. Work that depends on other work follows the handoff plan; changes that need checking go to a different member.</p>
+    <div class="cols">
+      <div>
+        <h3 data-zh="并行开工">Work in parallel</h3>
+        <p data-zh="不用所有事排在一条对话里慢慢等。右边的工作进度栏里，谁在忙、忙到哪一步，随时看得到。">Nothing waits in a single queue. The Work progress column shows who's busy and how far along they are.</p>
+      </div>
+      <div>
+        <h3 data-zh="接力自动开工">Handoffs start on their own</h3>
+        <p data-zh="上一棒交了，下一棒按安排接手，少了手动转述和反复催办。">When one member delivers, the next picks it up as planned. Less copy-pasting, less chasing.</p>
+      </div>
+      <div>
+        <h3 data-zh="一个做，一个审">One builds, another reviews</h3>
+        <p data-zh="通过再往下走，没过就退回修改。不让同一个 AI 既当选手又当裁判。">Pass and it moves on; fail and it goes back for fixes. No AI gets to grade its own work.</p>
+      </div>
+    </div>
+    <p class="punch" data-zh="不是把几个 AI 塞进一个窗口，而是让它们一起把事情做完。">Not a few AIs crammed into one window. A team that finishes the job.</p>
+    <figure class="shot">
+      <a href="shots/en/hero.png" data-zh-href="shots/zh/hero.png"><img src="shots/en/hero.png" data-zh-src="shots/zh/hero.png" width="1280" height="800" loading="lazy"
+        alt="Claude remembers the agreed folder layout and hands the split to Codex; DeepSeek reviews the data section"
+        data-zh-alt="Claude 记得定好的目录结构，把拆分交给 Codex；DeepSeek 审数据一节"></a>
+      <figcaption data-zh="Claude 记得上周定的结构，@Codex 动手，DeepSeek 来审。">Claude remembers last week's plan, @Codex does the edit, DeepSeek reviews.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="experience" class="block block-alt">
+  <div class="wrap">
+    <p class="chap" data-zh="经验与身份">Experience</p>
+    <h2 data-zh="换成员，<br>不换掉已经积累的本事。">Switch models.<br>Keep what the team has learned.</h2>
+    <div class="cols cols-2">
+      <div>
+        <h3 data-zh="上一个 AI 做成的事，下一个不用从零摸索">What one AI figured out, the next doesn't relearn</h3>
+        <p data-zh="工作记录、成功案例、历史决定都留着，新成员接手时能查、能参考、能接着用。不只留下「最后做出了什么」，也留下「当时为什么这么做」。">Work logs, successful cases and past decisions stay. A new member can look them up and reuse them, including not just what was built but why it was done that way.</p>
+      </div>
+      <div>
+        <h3 data-zh="它知道哪些话是自己说的">It knows which words were its own</h3>
+        <p data-zh="成员能认出并查回自己的发言和工作记录，分得清哪些是自己说的、哪些是别的成员做的。干活时方便接班和追溯，聊天时让共同经历有归属。">Each member recognizes its own messages and work, and can tell them apart from what other members did. At work that means clean handovers; in conversation, shared history that belongs to someone.</p>
+      </div>
+    </div>
+    <p class="punch" data-zh="重新唤醒，不等于重新认识。">Waking up again isn't meeting you for the first time.</p>
+  </div>
+</section>
+
+<section id="import" class="block">
+  <div class="wrap two">
+    <div>
+      <p class="chap" data-zh="导入">Import</p>
+      <h2 data-zh="换个地方聊天，<br>不必把过去留在原地。">New app.<br>Same history.</h2>
+      <p data-zh="把在别处和 AI 聊过的记录导进来，归给对应的成员：ChatGPT 上的归给 GPT，Claude 上的归给 Claude。归好以后，这段聊天就算那位成员自己经历过的，你问「我们之前聊的那个方案」，它会自己去翻。">Bring in the chats you had elsewhere and assign them to the matching member: ChatGPT conversations to GPT, Claude conversations to Claude. From then on they count as that member's own past. Ask about "the plan we discussed" and it goes and finds it.</p>
+      <p class="punch" data-zh="你不是第一次认识它，不必每次都从第一次聊起。">You've met before. You don't have to start from hello.</p>
+    </div>
+    <div class="list-card">
+      <p class="list-head" data-zh="能导入的记录">What you can import</p>
+      <dl>
+        <dt data-zh="ChatGPT、Claude">ChatGPT, Claude</dt><dd data-zh="官网导出包里的 conversations.json">conversations.json from the official export</dd>
+        <dt data-zh="微信、QQ">WeChat, QQ</dt><dd data-zh="导出的聊天记录">Exported chat history</dd>
+        <dt>Telegram</dt><dd data-zh="电脑版导出的 result.json">result.json from the desktop export</dd>
+        <dt>WhatsApp</dt><dd data-zh="导出的 _chat.txt">Exported _chat.txt</dd>
+        <dt>Discord</dt><dd data-zh="数据包里的 messages.json 或 .csv">messages.json or .csv from your data package</dd>
+        <dt data-zh="其他">Other</dt><dd data-zh="整理成「发言人：内容」一行一句的 TXT">A TXT file with one "Speaker: message" per line</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="wrap">
+    <figure class="shot">
+      <a href="shots/en/import.png" data-zh-href="shots/zh/import.png"><img src="shots/en/import.png" data-zh-src="shots/zh/import.png" width="1280" height="800" loading="lazy"
+        alt="Importing three ChatGPT conversations, each assigned to GPT" data-zh-alt="导入三段 ChatGPT 聊天，都归给 GPT"></a>
+      <figcaption data-zh="把 ChatGPT 导出的聊天导进来，归给 GPT。">ChatGPT conversations being imported and assigned to GPT.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="roleplay" class="block block-alt">
+  <div class="wrap">
+    <p class="chap" data-zh="角色扮演力 MAX">Role-play MAX</p>
+    <h2 data-zh="不只填一张人设卡，<br>把聊天记录变成角色的底稿。">More than a character sheet.<br>Your real chats become the script.</h2>
+    <p class="intro" data-zh="导入真实聊天记录，AI 从头读完，分析说话习惯、性格和你们的相处方式，写成角色卡，再由一位 AI 进入角色。你想还原的不只是「温柔」「毒舌」两个标签，是怎么接话、怎么开玩笑，是那些有来由的称呼。">Import real chat history. An AI reads it end to end, works out how they talk, what they're like and how the two of you get along, writes a character card, and then an AI steps into the role. Not just "sweet" or "sarcastic", but how they reply, how they joke, the nicknames that have a story behind them.</p>
+    <div class="cols cols-4">
+      <div><p class="num">1</p><h3 data-zh="导入文件">Import files</h3><p data-zh="导出的聊天文件。">Exported chat files.</p></div>
+      <div><p class="num">2</p><h3 data-zh="直接从微信或 QQ 读">Read from WeChat or QQ</h3><p data-zh="从电脑版微信或 QQ 里选一段聊天。">Pick a conversation from the WeChat or QQ desktop app.</p></div>
+      <div><p class="num">3</p><h3 data-zh="AI 帮我">Ask AI</h3><p data-zh="告诉 AI 想带哪段聊天进来。">Tell the AI which chat to bring in.</p></div>
+      <div><p class="num">4</p><h3 data-zh="虚拟角色">Create a character</h3><p data-zh="没聊过也行：原创、原著角色都可以，和 AI 聊几句，它来做角色卡。">Never chatted? Original or from a story: talk it through with an AI and it drafts the card.</p></div>
+    </div>
+    <p class="punch" data-zh="不只像一个设定，更要接得住你们的故事。">Not just matching a profile. Picking up your story.</p>
+    <p class="small" data-zh="陪伴区和工作区分开，记忆互不相通，陪伴成员不会动你的文件。角色卡要你确认了才保存。这是 AI 扮演，不是本人，也不保证百分百复刻。">Companions live apart from the work area: separate memory, and they never touch your files. A card is saved only after you confirm it. It's an AI playing a role, not the real person, and it won't be a perfect copy.</p>
+    <figure class="shot">
+      <a href="shots/en/companion.png" data-zh-href="shots/zh/companion.png"><img src="shots/en/companion.png" data-zh-src="shots/zh/companion.png" width="1280" height="800" loading="lazy"
+        alt="New companion area: choose where the character comes from" data-zh-alt="新建陪伴区：选角色的来源"></a>
+      <figcaption data-zh="新建陪伴区的第二步：TA 从哪来。">Creating a companion, step two: where they come from.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="more" class="block">
+  <div class="wrap">
+    <p class="chap" data-zh="还有这些">Also in the box</p>
+    <h2 data-zh="不止告诉你怎么做，还能直接动手。">It doesn't just tell you how. It does it.</h2>
+    <div class="cols">
+      <div>
+        <h3 data-zh="改你的项目，改坏能退">Works on your projects, with undo</h3>
+        <p data-zh="点输入框旁的「项目」加一个文件夹，照平常说话。默认动手前弹卡片等你同意；每次改之前自动建存档点，改坏了在「改动列表」里退回。">Add a folder under "Project" next to the message box and just talk. By default a card asks before any work, and a checkpoint is saved before every change; revert from "Changes".</p>
+      </div>
+      <div>
+        <h3 data-zh="聊天史留在你的电脑上">Your history stays on your PC</h3>
+        <p data-zh="Leswi 没有服务器，聊天和记忆都在本机。调用在线模型时，需要的内容照常发给对应服务商。">Leswi has no server; chats and memory live on your machine. When you use an online model, what it needs is sent to that provider as usual.</p>
+      </div>
+      <div>
+        <h3 data-zh="模型你来选">Your choice of models</h3>
+        <p data-zh="订阅登录、API 密钥、本机模型都能接。换模型，积累不用跟着重来。">Subscription sign-in, API keys or local models. Change models without starting over.</p>
+      </div>
+      <div>
+        <h3 data-zh="插件和共用技能">Plugins and shared skills</h3>
+        <p data-zh="不只加一个聊天成员，还能给整个团队加本事。">Add more than a chat member: give the whole team new skills.</p>
+      </div>
+      <div>
+        <h3 data-zh="换电脑整体带走">Move to a new PC</h3>
+        <p data-zh="「带到另一台电脑 → 全部导出…」，设口令加密成一个文件。口令忘了没有找回办法。">"Move to another computer → Export all…" encrypts everything into one file with your passphrase. A forgotten passphrase can't be recovered.</p>
+      </div>
+      <div>
+        <h3 data-zh="更新不强制">Updates, never forced</h3>
+        <p data-zh="后台查到新版只提醒你，你同意才下载。">New versions are announced, and nothing downloads until you agree.</p>
+      </div>
+    </div>
+    <aside class="note note-warn note-wide">
+      <p class="note-head" data-zh="「最大权限」要谨慎开">Be careful with "Full permission"</p>
+      <p data-zh="打开后成员每一轮都能直接运行命令、改文件，不再问你。项目里的改动能退回，项目以外的退不回来；它也能读到这台电脑上的密钥和记忆。只在信任当前任务时打开。">When it's on, members run commands and edit files every round without asking. Changes inside the project can be reverted; anything outside it cannot. It can also read keys and memory on this computer. Only turn it on for tasks you trust.</p>
+    </aside>
+    <figure class="shot">
+      <a href="shots/en/project.png" data-zh-href="shots/zh/project.png"><img src="shots/en/project.png" data-zh-src="shots/zh/project.png" width="1280" height="800" loading="lazy"
+        alt="The project menu next to the message box, with two projects added" data-zh-alt="输入框旁的项目菜单，加了两个项目"></a>
+      <figcaption data-zh="输入框旁边选项目，成员就改这个文件夹。">Pick a project next to the message box; that's the folder members work in.</figcaption>
+    </figure>
   </div>
 </section>
 
 <section id="install" class="block block-alt">
   <div class="wrap two">
     <div>
-      <p class="chap" data-zh="第 2 章">Chapter 2</p>
-      <h2 data-zh="安装和第一次打开">Install and first launch</h2>
+      <p class="chap" data-zh="开始用">Get started</p>
+      <h2 data-zh="安装和接入成员">Install and connect members</h2>
       <ol class="steps">
-        <li data-zh="运行安装程序，一路点「下一步」。默认装在你自己的用户目录里，不需要管理员权限，也可以换个位置。">Run the installer and click "Next" through it. It installs into your own user folder by default, with no admin rights needed. You can pick another location.</li>
-        <li data-zh="安装时会问要不要下载语音（Qwen TTS），默认勾上，会联网下载。用不到朗读可以取消，以后在设置里补装。">The installer asks whether to download the voice model (Qwen TTS). It is ticked by default and downloads from the internet. Untick it if you don't need read-aloud; you can add it later in Settings.</li>
-        <li data-zh="装完勾上「创建桌面快捷方式」和「立即打开」。">At the end, tick "Create a desktop shortcut" and "Launch now".</li>
-        <li data-zh="第一次打开会引导你新建一个空间。至少接入一个成员，就能开始聊。">On first launch you are guided to create a space. Connect at least one member and you can start chatting.</li>
+        <li data-zh="运行安装程序，一路点「下一步」。默认装在你自己的用户目录，不需要管理员权限。">Run the installer and click "Next" through it. It installs into your user folder by default; no admin rights needed.</li>
+        <li data-zh="安装时会问要不要下载语音（Qwen TTS），默认勾上。用不到朗读可以取消，以后在设置里补装。">It asks whether to download the voice model (Qwen TTS), ticked by default. Untick it if you don't need read-aloud; you can add it later in Settings.</li>
+        <li data-zh="第一次打开会让你先加第一个 AI 成员，加好就能开始聊。">On first launch you're asked to add your first AI member. Once it's connected, start chatting.</li>
       </ol>
     </div>
     <aside class="note">
@@ -136,13 +273,7 @@
       <p data-zh="安装包还没有数字签名，第一次运行时 Windows 会拦一下。点「更多信息」，再点「仍要运行」就行。">The installer isn't digitally signed yet, so Windows stops it the first time. Click "More info", then "Run anyway".</p>
     </aside>
   </div>
-</section>
-
-<section id="members" class="block">
   <div class="wrap">
-    <p class="chap" data-zh="第 3 章">Chapter 3</p>
-    <h2 data-zh="接入 AI 成员">Connect AI members</h2>
-    <p class="intro" data-zh="在「设置 → 成员 → 添加成员」里选。三种接法，选一种就够。">Go to Settings → Members → Add a member. There are three ways to connect; one is enough.</p>
     <div class="table">
       <div class="row row-head"><span data-zh="接法">Method</span><span data-zh="适合谁">Good for</span><span data-zh="要准备什么">What you need</span></div>
       <div class="row">
@@ -161,111 +292,31 @@
         <span data-zh="先在电脑上跑起 Ollama，再接进来。">Start Ollama on your computer, then connect it.</span>
       </div>
     </div>
-    <p class="small" data-zh="API 密钥目前支持 DeepSeek、OpenAI、Anthropic、Gemini、Grok、Kimi、通义、智谱、OpenRouter。密钥只加密保存在你这台电脑上。">API keys currently work with DeepSeek, OpenAI, Anthropic, Gemini, Grok, Kimi, Qwen, Zhipu and OpenRouter. Keys are stored encrypted, only on this computer.</p>
+    <p class="small" data-zh="在「设置 → 成员 → 添加成员」里选，三种接法选一种就够。API 密钥目前支持 DeepSeek、OpenAI、Anthropic、Gemini、Grok、Kimi、通义、智谱、OpenRouter，只加密保存在这台电脑上。">Go to Settings → Members → Add a member; one method is enough. API keys currently work with DeepSeek, OpenAI, Anthropic, Gemini, Grok, Kimi, Qwen, Zhipu and OpenRouter, and are stored encrypted on this computer only.</p>
+    <figure class="shot">
+      <a href="shots/en/members.png" data-zh-href="shots/zh/members.png"><img src="shots/en/members.png" data-zh-src="shots/zh/members.png" width="1280" height="800" loading="lazy"
+        alt="Settings, Members page: connected members and the services you can add" data-zh-alt="设置里的成员页：已接入的成员和可以添加的服务"></a>
+      <figcaption data-zh="设置 → 成员。">Settings → Members.</figcaption>
+    </figure>
   </div>
 </section>
 
-<section id="import" class="block block-alt">
-  <div class="wrap two">
-    <div>
-      <p class="chap" data-zh="第 4 章">Chapter 4</p>
-      <h2 data-zh="导入以前的聊天，让成员接着聊">Import past chats and keep going</h2>
-      <p data-zh="在别的地方和 AI 聊了很久，换过来不用从头讲一遍。把聊天记录导进来，归给对应的成员：以前在 ChatGPT 上聊的归给 GPT，在 Claude 上聊的归给 Claude。">If you've talked with an AI somewhere else for a long time, you don't have to start over. Import the history and assign it to the matching member: ChatGPT conversations go to GPT, Claude conversations go to Claude.</p>
-      <p data-zh="归好之后，这段聊天就算那位成员自己经历过的。你问「我们之前聊过的那个方案」，它会自己去翻，接着往下说。">After that, the conversation counts as that member's own experience. Ask about "the plan we discussed before" and it looks it up and carries on.</p>
-      <p data-zh="不知道文件在哪，也可以直接跟 AI 说一句，比如「帮我找微信里和小林的聊天记录」。它会先问你允许搜哪些文件夹，同意了才去找。">Not sure where the files are? Just ask, for example "find my WeChat chats with Lin". It asks which folders it may search first, and only looks after you agree.</p>
-    </div>
-    <div class="list-card">
-      <p class="list-head" data-zh="能导入的记录">What you can import</p>
-      <dl>
-        <dt data-zh="ChatGPT、Claude">ChatGPT, Claude</dt><dd data-zh="官网导出包里的 conversations.json">conversations.json from the official export</dd>
-        <dt data-zh="微信、QQ">WeChat, QQ</dt><dd data-zh="导出的聊天记录">Exported chat history</dd>
-        <dt>Telegram</dt><dd data-zh="电脑版导出的 result.json">result.json from the desktop export</dd>
-        <dt>WhatsApp</dt><dd data-zh="导出的 _chat.txt">Exported _chat.txt</dd>
-        <dt>Discord</dt><dd data-zh="数据包里的 messages.json 或 .csv">messages.json or .csv from your data package</dd>
-        <dt data-zh="其他">Other</dt><dd data-zh="整理成「发言人：内容」一行一句的 TXT">A TXT file with one "Speaker: message" per line</dd>
-      </dl>
-    </div>
-  </div>
-</section>
-
-<section id="companion" class="block">
+<section id="faq" class="block">
   <div class="wrap">
-    <p class="chap" data-zh="第 5 章">Chapter 5</p>
-    <h2 data-zh="陪伴区：照聊天记录做角色卡，让 TA 回来">Companions: bring someone back from your chats</h2>
-    <p class="intro" data-zh="陪伴区和工作区分开，记忆互不相通，陪伴成员也不会去动你的文件。每位陪伴成员都有一张角色卡，写着 TA 是谁、什么性格、怎么说话。">The companion area is separate from the work area. Their memories don't mix, and companions never touch your files. Each companion has a character card saying who they are, what they're like, and how they talk.</p>
-    <div class="cols cols-3">
-      <div>
-        <p class="num">1</p>
-        <h3 data-zh="照以前的聊天做">Build from past chats</h3>
-        <p data-zh="勾选你和 TA 的聊天，AI 从头读完，写出性格、口头禅和你们的相处方式。聊天多要几分钟，可以放在后台读。">Select your chats with them. The AI reads them through and writes down their personality, favorite phrases and how the two of you get along. Long histories take a few minutes and can be read in the background.</p>
-      </div>
-      <div>
-        <p class="num">2</p>
-        <h3 data-zh="上传角色卡">Upload a card</h3>
-        <p data-zh="已经有 PNG 或 JSON 格式的角色卡，直接上传。">Already have a character card in PNG or JSON? Upload it.</p>
-      </div>
-      <div>
-        <p class="num">3</p>
-        <h3 data-zh="写几句，AI 补全">Write a few lines</h3>
-        <p data-zh="写下名字、性格、你们是什么关系，几句话就够。">A name, a personality and how you know each other. A few sentences are enough; the AI fills in the rest.</p>
-      </div>
-    </div>
-    <p class="small" data-zh="角色卡要你确认了才保存，聊天中不会被改写。再选一位 AI 来扮演 TA，勾上的旧聊天会一起带过来，TA 开口就是接着以前的话往下说。">A card is saved only after you confirm it, and it isn't rewritten during chats. Then pick an AI to play them. The chats you selected come along, so they start talking right where you left off.</p>
-  </div>
-</section>
-
-<section id="project" class="block block-alt">
-  <div class="wrap two">
-    <div>
-      <p class="chap" data-zh="第 6 章">Chapter 6</p>
-      <h2 data-zh="让 AI 改你的项目">Let AI work on your project</h2>
-      <p data-zh="点输入框旁边的「项目」，加一个文件夹，然后照平常说话，比如「把首页的标题改大一点」。">Click "Project" next to the message box, add a folder, then just talk normally, e.g. "make the homepage title bigger".</p>
-      <p data-zh="默认每次动手前会弹卡片，你点「同意」才改。每次改之前都自动建存档点，改坏了到右上角「改动列表」里退回。">By default a card pops up before any work, and nothing changes until you click "Agree". A checkpoint is saved before every change; if something breaks, revert it from "Changes" at the top right.</p>
-    </div>
-    <aside class="note note-warn">
-      <p class="note-head" data-zh="「最大权限」要谨慎开">Be careful with "Full permission"</p>
-      <p data-zh="打开后，成员每一轮都能直接运行命令、改文件，不再问你。项目里的改动可以退回，项目以外的东西退不回来；它也能读到这台电脑上的密钥和记忆。只在信任当前任务时打开。">When it's on, members can run commands and edit files every round without asking. Changes inside the project can be reverted; anything outside it cannot. It can also read the keys and memory on this computer. Only turn it on for tasks you trust.</p>
-    </aside>
-  </div>
-</section>
-
-<section id="data" class="block">
-  <div class="wrap">
-    <p class="chap" data-zh="第 7 章">Chapter 7</p>
-    <h2 data-zh="记忆、换电脑和更新">Memory, moving and updates</h2>
-    <div class="cols">
-      <div>
-        <h3 data-zh="存在你自己电脑上">Stays on your computer</h3>
-        <p data-zh="Leswi 没有服务器。聊天和记忆都在本机，你和各家 AI 说的话按正常方式发给对应的服务商。">Leswi has no server. Chats and memory live on your machine; what you say to each AI is sent to that provider as usual.</p>
-      </div>
-      <div>
-        <h3 data-zh="换电脑">New computer</h3>
-        <p data-zh="设置里「带到另一台电脑 → 全部导出…」，设一个口令，所有内容加密成一个文件。口令忘了就打不开，没有找回办法。">In Settings, choose "Move to another computer → Export all…" and set a passphrase. Everything is encrypted into one file. A forgotten passphrase cannot be recovered.</p>
-      </div>
-      <div>
-        <h3 data-zh="更新">Updates</h3>
-        <p data-zh="软件会在后台查有没有新版，发现了只提醒你，你同意才下载，不会强制更新。">Leswi checks for new versions in the background and only lets you know. Nothing downloads until you agree, and updates are never forced.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="faq" class="block block-alt">
-  <div class="wrap">
-    <p class="chap" data-zh="第 8 章">Chapter 8</p>
+    <p class="chap" data-zh="常见问题">FAQ</p>
     <h2 data-zh="常见问题">FAQ</h2>
     <div class="faq">
       <details>
-        <summary data-zh="成员显示「未安装」？">A member shows "Not installed"?</summary>
-        <p data-zh="用订阅登录要先装好对应的命令行工具（Claude Code 或 Codex）。不想装的话，点「改用 API 密钥」。">Subscription sign-in needs the matching command-line tool (Claude Code or Codex). If you'd rather not install it, click "Use an API key instead".</p>
+        <summary data-zh="「几乎无限的上下文」是什么意思？">What does "near-unlimited context" mean?</summary>
+        <p data-zh="长期历史可以一直积累，需要时检索出来用。不是说一次请求能塞进无限 Token；「不压缩」指原话和工作记录保留、不被摘要替代，不是每次都把全部历史原样发给模型。">Long-term history keeps building up and is searched when needed. It doesn't mean a single request can hold unlimited tokens. "Nothing compressed" means the original chats and work logs are kept instead of being replaced by summaries, not that the whole history is sent to the model every time.</p>
       </details>
       <details>
-        <summary data-zh="成员显示「连不上」？">A member shows "Offline"?</summary>
-        <p data-zh="到「设置 → 成员」里点「重新登录」，或者换一个新密钥。">Go to Settings → Members and click "Sign in again", or use a new key.</p>
+        <summary data-zh="46 天、95% 这些数字从哪来？">Where do the 46 days and 95% come from?</summary>
+        <p data-zh="来自开发者自己的空间，上面两张是软件里的原图。这是一段真实使用的记录，不是对所有电脑、所有问题的保证。">From the developer's own space; the two images above are unedited screens from the app. They describe one real stretch of use, not a guarantee for every computer or every question.</p>
       </details>
       <details>
-        <summary data-zh="陪伴区建不了？">Can't create a companion?</summary>
-        <p data-zh="要先确认一张角色卡，再选一位当前能用的成员来扮演。">Confirm a character card first, then pick a member that is currently available to play them.</p>
+        <summary data-zh="成员显示「未安装」或「连不上」？">A member shows "Not installed" or "Offline"?</summary>
+        <p data-zh="订阅登录要先装好对应的命令行工具（Claude Code 或 Codex），不想装可以点「改用 API 密钥」。连不上就到「设置 → 成员」里点「重新登录」，或换一个新密钥。">Subscription sign-in needs the matching command-line tool (Claude Code or Codex); or click "Use an API key instead". If it's offline, go to Settings → Members and click "Sign in again", or use a new key.</p>
       </details>
       <details>
         <summary data-zh="点了「全部停止」，能继续吗？">I clicked "Stop all". Can I continue?</summary>
@@ -276,8 +327,8 @@
         <p data-zh="到右上角「改动列表」里，退回到改之前的存档点。">Open "Changes" at the top right and revert to the checkpoint from before the change.</p>
       </details>
       <details>
-        <summary data-zh="和 AI 聊天的费用怎么算？">How much does chatting cost?</summary>
-        <p data-zh="用订阅登录走你自己的订阅额度，用 API 密钥按各家平台的用量计费，本机模型不产生费用。画图会先发申请，你同意了才用额度。">Subscription sign-in uses your own subscription allowance, API keys are billed by each provider by usage, and local models cost nothing. Image generation asks first and only spends credit after you agree.</p>
+        <summary data-zh="费用怎么算？">How much does it cost?</summary>
+        <p data-zh="订阅登录走你自己的订阅额度，API 密钥按各家平台用量计费，本机模型不产生费用。画图会先发申请，你同意了才用额度。">Subscription sign-in uses your own subscription allowance, API keys are billed by each provider by usage, and local models cost nothing. Image generation asks first and only spends credit after you agree.</p>
       </details>
     </div>
   </div>
@@ -286,7 +337,7 @@
 <section id="download" class="block cta">
   <div class="wrap cta-row">
     <div>
-      <h2 data-zh="下载 Leswi">Download Leswi</h2>
+      <h2 data-zh="别再从头认识一次。">Stop starting over.</h2>
       <p class="meta" data-zh="0.1.289 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名">0.1.289 · Windows 10 / 11 (64-bit) · about 717 MB · installer not signed</p>
     </div>
     <a class="btn" href="https://github.com/FarmerPo/Leswi/releases/latest" data-release-link data-zh="下载 Windows 版">Download for Windows</a>
