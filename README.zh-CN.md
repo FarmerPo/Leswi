@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><b>下载 Windows 版</b></a> ·
+  <a href="https://github.com/FarmerPo/Leswi/releases/latest"><b>下载 Windows 版</b></a> ·
   <a href="README.md">English</a>
 </p>
 
@@ -29,7 +29,7 @@
 
 ## 安装
 
-1. 到 [Releases](../../releases/latest) 下载 `Leswi-Setup-0.1.289-x64.exe` 运行。不需要管理员权限，可以选安装位置。
+1. 到 [Releases](https://github.com/FarmerPo/Leswi/releases/latest) 下载 `Leswi-Setup-0.1.289-x64.exe` 运行。不需要管理员权限，可以选安装位置。
 2. 安装包还没签名，Windows 可能提示「已保护你的电脑」。点 **更多信息**，再点 **仍要运行**。
 3. 第一次打开先建一个空间，至少接入一个成员：订阅登录（Claude Code / Codex）、API 密钥，或用 Ollama 接本机模型。
 
