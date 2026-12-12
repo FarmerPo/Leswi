@@ -17,6 +17,10 @@
 
 <p align="center"><sub>0.1.293 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名</sub></p>
 
+## 演示视频
+
+https://github.com/user-attachments/assets/8cc473da-8f23-40fa-ba7a-ada26d1410a3
+
 <p align="center">
   <img src="shots/zh/work.png" alt="Leswi 主窗口，右侧工作进度展开：GPT 和 DeepSeek 同时在干活，Codex → DeepSeek → Claude 接力到第 2/3 棒" width="900"><br>
   <sub>右边是「工作进度」：谁在干什么、到了哪一步、下一棒交给谁，一眼看清。0.1.289 实际界面，空间和聊天是编的示例。</sub>

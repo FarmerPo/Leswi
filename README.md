@@ -17,6 +17,10 @@
 
 <p align="center"><sub>0.1.293 · Windows 10 / 11 (64-bit) · about 717 MB · installer not signed</sub></p>
 
+## Demo video
+
+https://github.com/user-attachments/assets/8cc473da-8f23-40fa-ba7a-ada26d1410a3
+
 <p align="center">
   <img src="shots/en/work.png" alt="Leswi's main window with the Work progress column open: GPT and DeepSeek working at the same time, a Codex → DeepSeek → Claude handoff at step 2 of 3" width="900"><br>
   <sub>The "Work progress" column on the right: who is doing what, which stage they're at, and who takes over next. Real 0.1.289 window; the spaces and chats are made-up examples.</sub>
