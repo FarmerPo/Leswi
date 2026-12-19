@@ -1,0 +1,76 @@
+# Builds the Windows installer from this repository's source, on GitHub's machine, so the build can be
+# code-signed (SignPath Foundation requires CI builds). Every input is downloaded from its official address
+# and checked against a pinned SHA-256 by tools/fetch_build_inputs.py and again by tools/build_ordinary.py.
+# Run it by hand from the Actions tab; it uploads the installer as an artifact and publishes nothing.
+name: Build installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.1.299'
+        required: true
+      edition:
+        description: 'online downloads the memory model during setup; offline carries it'
+        type: choice
+        options: [online, offline, both]
+        default: online
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Check version
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Not a version: $env:VERSION" }
+
+      - name: Fetch and check build inputs
+        shell: pwsh
+        env:
+          EDITION: ${{ inputs.edition }}
+        run: |
+          $extra = @(if ($env:EDITION -ne 'online') { '--model' })
+          python -B tools/fetch_build_inputs.py "$env:RUNNER_TEMP\inputs" @extra
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          EDITION: ${{ inputs.edition }}
+        run: |
+          $w = "$env:RUNNER_TEMP\inputs"
+          $editions = if ($env:EDITION -eq 'both') { 'online', 'offline' } else { , $env:EDITION }
+          New-Item -ItemType Directory -Path dist | Out-Null
+          foreach ($edition in $editions) {
+            $out = "$env:RUNNER_TEMP\build-$edition"
+            & "$w\python\python.exe" -B tools/build_ordinary.py --version $env:VERSION --edition $edition `
+              --runtime "$w\runtime" --python "$w\python" --inputs "$w\inputs" --vc-crt "$w\crt" `
+              --compiler "$w\inno\ISCC.exe" --output $out
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            Copy-Item "$out\*.exe" dist
+            Copy-Item "$out\payload.json" "dist\payload-$edition.json"
+            Copy-Item "$out\installer.json" "dist\installer-$edition.json"
+          }
+          Get-FileHash dist\*.exe | Format-Table -AutoSize
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Leswi-${{ inputs.version }}-${{ inputs.edition }}
+          path: dist
+          if-no-files-found: error

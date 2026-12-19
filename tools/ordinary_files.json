@@ -289,25 +289,25 @@
   },
   "wheels": {
     "vendor": {
-      "cffi-2.1.1.dist-info": "6c437800450c1aa958a3ab1ecc666ce5ac1f26d4993dd8cf14d8f69cabf84d0f",
+      "cffi-2.1.1.dist-info": "59422abaa93df3e77bef028f8a3c108f523c63f919a7916dcd8397973d355fba",
       "cryptography-50.0.2.dist-info": "455da109c2b69a3c577a4a67f199660107e0950cbdf2aa728cf9c2323b5ece6e",
-      "numpy-2.5.4.dist-info": "332aca131b0b46ef39569640bfa74901ce9dc59fe4569d930f20d246a657f272",
+      "numpy-2.5.4.dist-info": "f2be7abda91ce73943fd3ce7cc7ef724e7bc4fd76452d58f7739094ff59cff25",
       "pycparser-3.12.dist-info": "f0202c89e8ca1b6ab0b391d9e01c5c69d852e61056cf2092be098ff465ca06b6"
     },
     "vendor-mcp": {
       "annotated_types-0.8.0.dist-info": "6f69a5814086cf4fb7ac63dc6f7329305e03fc59b20911a9a0eed38729cc7353",
       "anyio-4.16.0.dist-info": "8500096e73a6e5ada8c11794957507fecf59c128e9e187560f8535f442da82f9",
       "attrs-26.1.0.dist-info": "d942731807b67d254d69ec34cd7fa6fe43ec4fbb14ef633c5bed17e9957cc964",
-      "cffi-2.1.1.dist-info": "a3565a1b3f4445847408d48aa90ffb93550953b15e1c731970d5bc9fc475846c",
+      "cffi-2.1.1.dist-info": "59422abaa93df3e77bef028f8a3c108f523c63f919a7916dcd8397973d355fba",
       "click-8.5.1.dist-info": "15472bd423ebbb93518890f7c1905552cb9c7716b5f621fd1bb3120481aafd60",
       "cryptography-50.0.2.dist-info": "b32326670dc92ef8e154f29cd941ad54bcddcbd9807f08b20865bf3bd000dfed",
       "h11-0.16.0.dist-info": "d58423e5d1cc4041b947b9778fa9b6eb2adb491e792a9a9fe5fee4d774582fe5",
       "httpcore2-2.16.0.dist-info": "2722b2795e0c7a59ac3762f0a7550fbc7fb0e0af6b83bfb4b215e0d8f7ae97a0",
-      "httpx2-2.16.0.dist-info": "ea34235634e33205be9b104dd76dbe5ce48ef9b843b0d4e2150ef034de501381",
-      "idna-3.20.dist-info": "8b4b4d2fa34c42d2533ad5e4fb82caf13be79fb0c7ebfe95e9d9c8c46c8b5e4f",
-      "jsonschema-4.26.0.dist-info": "1ffec58c4efd36e345b423a371dfa46d05a0484fbe1033dc302d9f8ad9ffed30",
+      "httpx2-2.16.0.dist-info": "635ff59f2e59b6aac6888b94e3748679862c32b9de5f611c5a0e961728c47688",
+      "idna-3.20.dist-info": "b487a9e921638e7e3b88b8ee5083b805ddc5d7d085ff4b13e3151a6cee1ed98e",
+      "jsonschema-4.26.0.dist-info": "b2fab47fd79d5423f99ebe742718bc3ed798e67bcfebf2866c60c7f054c07342",
       "jsonschema_specifications-2025.9.1.dist-info": "d1c20e8297613baee25cb538a078e4ada603909b71e370d6e5fe703fcd2bcb8a",
-      "mcp-2.3.0.dist-info": "a17a79d7ddaa956c25da220861d22205fc342182ae74c4d0ea86fd06d0d4482b",
+      "mcp-2.3.0.dist-info": "c2b676ea80d26c13145924c097c2bf910e0fae1d0965cc5511fec891cd98e211",
       "mcp_types-2.3.0.dist-info": "8ab10ebd47d521e8e51b468c6b3ed59a3665425eab8545ca382ced635ad43348",
       "opentelemetry_api-1.45.2.dist-info": "94b5449892595dec0092172c5ec722a16d116bd3151a7b9b5869269cba065776",
       "pycparser-3.12.dist-info": "f0202c89e8ca1b6ab0b391d9e01c5c69d852e61056cf2092be098ff465ca06b6",
@@ -315,7 +315,7 @@
       "pydantic_core-2.50.4.dist-info": "356efb82b0b6055f9fe42ec9f60a6322dc4b9843aec482c909afb5426bbdf656",
       "pyjwt-2.15.1.dist-info": "eb31b4b2f3ef2af9a2ba9b9688da07280ec2045ece39e8f46378392ca17645fa",
       "python_multipart-0.0.33.dist-info": "424b27e6ab6bbcc3401331f513a050f4add65b04a34ca0ea41c177324b45a6d9",
-      "pywin32-312.dist-info": "aa601493d56ba1bf9da27275313532cca81f396c29a3b207f92b773a07ede753",
+      "pywin32-312.dist-info": "0fa9457c4573f3dd26aa8bb6c406629ef326530da35fab68a54a9558ae1d0901",
       "referencing-0.37.0.dist-info": "c903ab513d5858b887542997aa2547d0cae2c8f255b94b685d9f014588189ab9",
       "rpds_py-2026.9.1.dist-info": "8365cf39b884a07c8f699ce96d65f1bd446b57de79f39abe971006284331032b",
       "sse_starlette-3.6.0.dist-info": "1cd1f88e818969ce09d840573d7af3cecbeb9b062206b45311dc9141bb27d3bb",
@@ -323,24 +323,24 @@
       "truststore-0.10.5.dist-info": "468804cebe8ff216d76695d084afd06e24119974654f48614bd22d85440f527d",
       "typing_extensions-4.16.0.dist-info": "83ed39e480163e2bce7bcf9179fccd6b62aba857ec37fa8fcf961c4a3891eb14",
       "typing_inspection-0.4.5.dist-info": "d2c169e2e13699887e3bf8a20183ab69be64376ce2ec82380c73927128e4eee1",
-      "uvicorn-0.54.0.dist-info": "8a0d03aa8a6c6de456017456dc13a75b867c3653e00b27fb7fb46a68ab2217d6"
+      "uvicorn-0.54.0.dist-info": "e795612ba40bbbf5144314a88de8b953e51171a8eeffd7becb32f8810a533ca6"
     },
     "vendor-web": {
       "annotated_doc-0.0.5.dist-info": "58626cfb71ebbfda75d971405119d7754a5c1255e1c572611824f5d9db23bdbf",
       "beautifulsoup4-4.15.0.dist-info": "f64d7e3e17ef3ab5520f138816e8fbb3e46ce606ac3e38ca51cd16d7cc98c1bb",
       "certifi-2026.10.23.dist-info": "507eeac6e7ba165ce0cbc7ce0bbba607e88c490916208a724c1ed903282586d0",
       "colorama-0.4.6.dist-info": "b9303c42da2c4e9d78d91bf630408dce5c6408cbd74eb032a579b1323a7aa4b6",
-      "duckduckgo_mcp_server-0.7.0.dist-info": "4d3730f19d6eae51cb1fb5381e659bf4b4bc75646a8bc1ecb47bec44d9a4f1f4",
+      "duckduckgo_mcp_server-0.7.0.dist-info": "4baf1ded6a98ea64a3a5dfbea3c870dd1b3eba869b57bfe2bb3e0e0f3ee44180",
       "httpcore-1.0.9.dist-info": "6c58285d775913c21546642f9de545016523b0fd72244d20ebbcfff5c8ae8bc5",
-      "httpx-0.28.1.dist-info": "a9567f58784b276fd0983c10290934f9236e581bffecc3ad4ca61750022b0bff",
-      "markdown_it_py-4.2.0.dist-info": "d99b9bf7d3bf663535e3e6397d53a46c8d504831e861551bc35cfa4648e233a4",
+      "httpx-0.28.1.dist-info": "a8ad2bd16675c4861755357c3e0f3ae3b77eee24df9bb001100076b85db549fd",
+      "markdown_it_py-4.2.0.dist-info": "0f8f7dfeefa7766b5f606b39b5d5d85067a0632797739aa3e04ca3c2bbb6dc02",
       "mdurl-0.1.2.dist-info": "99ac3d340bcba9bd2de6386996c64bc164f393ca1e9c31225de6b2fa74fb48b1",
-      "pygments-2.21.0.dist-info": "4670ef5a8700f5487c524c3ba2576e4a5e23e67f9c325a78f32744e4f098bb82",
-      "python_dotenv-1.2.4.dist-info": "80c922dea1bfc5f4d02c7af7315acf45153e56633f8bc84bd91922a8d98f1759",
+      "pygments-2.21.0.dist-info": "c8dddc1d4f58e5379c1510b9b0bb74df17b664c19e0623ae99d75263887406ec",
+      "python_dotenv-1.2.4.dist-info": "b9fcf23295bcecbe2864cdbfb47ee788d1211be4459f9743ce1c4a047ad0ff7d",
       "rich-15.0.0.dist-info": "2a1775607fce9d0fa4cf55335b4b0b15b1c728468ad05aa677e5ebea81014520",
       "shellingham-1.5.4.dist-info": "ad04954588d9322d3628a2a42c187b8eb7537307d919c7f3669dc5a69249fac1",
       "soupsieve-4.0.1.dist-info": "0de7ab7eceeed917ba37cde1a7e2736b0479e15f975eb2430c1ff51105fb26eb",
-      "typer-0.28.0.dist-info": "0646049fa3bb7e41b409df671bd9604e5d64547c1fcd1389b8a21af985fe0d99"
+      "typer-0.28.0.dist-info": "683ed0d2a5c62d75bbb90f99319bf1d1556e815f6d8333d8fb3aea589a749bf1"
     }
   }
 }

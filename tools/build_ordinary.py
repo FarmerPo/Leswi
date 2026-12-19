@@ -99,22 +99,33 @@ def from_archive(archive, dest, select):
                     shutil.copyfileobj(src, dst)
 
 
+def shipped_record(file):
+    """A pip RECORD without its rows for the command launchers pip puts outside the folder (../../bin). Each
+    launcher .exe holds the time it was installed, so the same wheel never gives the same RECORD twice, and none
+    of them ships. The pin is over what is left, which is also the RECORD that goes into the package, so a fresh
+    pip install on the build machine (GitHub Actions) gives the same bytes as the one on the author's computer."""
+    return b''.join(line for line in file.read_bytes().splitlines(True) if not line.startswith(b'../'))
+
+
 def wheels(root, destination, pins):
-    entries = {}
+    entries, records = {}, {}
     for wheel, digest in pins.items():
-        record = checked(root, f'{wheel}/RECORD', digest)
-        with record.open(encoding='utf-8', newline='') as stream:
-            for rel, h, _ in csv.reader(stream):
-                parts = PurePosixPath(rel).parts
-                if (parts and parts[0] in ('..', 'bin')) or '__pycache__' in parts:
-                    continue
-                if rel == f'{wheel}/RECORD':
-                    h = 'sha256=' + base64.urlsafe_b64encode(bytes.fromhex(digest)).decode().rstrip('=')
-                if not h.startswith('sha256=') or entries.setdefault(rel, h) != h:
-                    raise ValueError(f'依赖清单里有未核对或冲突的文件：{rel}')
+        rel = f'{wheel}/RECORD'
+        records[rel] = shipped_record(plain_file(root, rel))
+        if hashlib.sha256(records[rel]).hexdigest() != digest:
+            raise ValueError(f'构建输入的校验值不符：{root / rel}')
+        for row, h, _ in csv.reader(records[rel].decode('utf-8').splitlines()):
+            parts = PurePosixPath(row).parts
+            if (parts and parts[0] in ('..', 'bin')) or '__pycache__' in parts or row == rel:
+                continue
+            if not h.startswith('sha256=') or entries.setdefault(row, h) != h:
+                raise ValueError(f'依赖清单里有未核对或冲突的文件：{row}')
     for rel, digest in sorted(entries.items()):
         hash_hex = base64.urlsafe_b64decode(digest.removeprefix('sha256=') + '=').hex()
         copy(checked(root, rel, hash_hex), destination / rel)
+    for rel, data in records.items():
+        (destination / rel).parent.mkdir(parents=True, exist_ok=True)
+        (destination / rel).write_bytes(data)
 
 
 def receipt(folder):
