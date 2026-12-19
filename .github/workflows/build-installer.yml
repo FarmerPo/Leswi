@@ -23,6 +23,8 @@ jobs:
   build:
     runs-on: windows-2025
     timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'  # the scripts print Chinese; the runner's console code page cannot
     steps:
       - uses: actions/checkout@v4
         with:
