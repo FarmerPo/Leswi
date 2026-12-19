@@ -1,0 +1,1598 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>院子</title>
+<script>if (new URLSearchParams(location.search).get('home')) document.title = '家 · Leswi';   // (web.py HOME_TITLE: how Leswi finds the open home window)</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Microsoft YaHei", sans-serif; background: #1d2a28; }
+  canvas { display: block; }
+  #ui { position: fixed; left: 16px; top: 14px; color: #fff; text-shadow: 0 1px 3px #0008; font-size: 13px; }
+  #ui button { margin: 0 4px 4px 0; padding: 4px 10px; border: 0; border-radius: 12px; cursor: pointer; background: #ffffffd0; color: #333; font-size: 12px; }
+  #ui button.on { background: #2f8f6b; color: #fff; }
+  #ui { background: #0f1a18cc; padding: 8px 12px; border-radius: 10px; z-index: 5; }
+  #ui .grp { margin: 2px 0 2px 10px; }
+  #ui .grp .lab, #ui details.grp summary { display: inline-block; min-width: 64px; color: #cfe; font-size: 12px; margin-right: 4px; cursor: default; }
+  #ui details.grp summary { cursor: pointer; }
+  #ui b { display: block; margin-top: 6px; font-size: 13px; }
+  #ui button.stop { background: #f3c6c6; }
+  #ui #bases, #ui #acts { max-width: 760px; }
+  #stat { white-space: pre; margin-top: 6px; }
+  body.yard-ui-hidden :is(#ui, #yard-input, #yard-person-name, #yard-crosshair, #yard-click-stat, #yard-bubbles, #yard-photo-btn, #yard-photo-note) { display: none !important; }
+  /* (11-14, user: nothing stays on the screen) The test panel and the stall line show only with F3, or ?ui=1;
+     the stalls are still kept while hidden. */
+  body:not(.yard-debug) :is(#ui, #yard-click-stat) { display: none !important; }
+  #yard-ui-hint { display: none; position: fixed; right: 12px; bottom: 8px; z-index: 11; border: 0; padding: 4px; background: transparent; color: #ffffff60; text-shadow: 0 1px 2px #0006; font: 11px "Microsoft YaHei", sans-serif; cursor: pointer; }
+  body.yard-ui-hidden #yard-ui-hint:not([hidden]) { display: block; }
+</style>
+<script type="importmap">{ "imports": { "three": "./three/three.module.js" } }</script>
+</head>
+<body>
+<button id="yard-ui-hint" type="button" title="点击隐藏这行提示，按 H 恢复界面">H 显示界面</button>
+<div id="ui">
+  <div id="bases"></div>
+  <div id="acts"></div>
+  <div id="faces"></div>
+  <div><button id="phys" class="on">弹性跟随：开</button></div>
+  <div id="stat">加载中……</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+// (the motion files are loaded fresh each time the page opens -- otherwise the browser may keep showing an old copy)
+const { makeRig, play, stop, stopUp, update, loadLibrary, libSpeed, WORDS } = await import('./motion.js?t=' + Date.now());
+const { MOTIONS, GROUPS, NOTES } = await import('./motions_lib.js?t=' + Date.now());
+// (the yard's things and the view are in their own files now -- the house and the photo hook in there; loaded fresh too)
+const { CHAIR, makeChair, TABLE, REACH_D, FURN, FLOWER_COLORS, makeFlower } = await import('./yard_things.js?t=' + Date.now());
+// Open the current time first; other fixed times are cached in background batches.
+const { WORLD, WORLD_TIMES, lightForWorld, bakeSteps, photoFrames } = await import('./yard_world.js?t=' + Date.now());
+const { openYard } = await import('./yard_loader.js?t=' + Date.now());
+const { makeDayClock } = await import('./yard_lighting.js?t=' + Date.now());
+const { makeRoamNav } = await import('./yard_nav.js?t=' + Date.now());
+const { makeYardSim, BODY_R } = await import('./yard_sim.js?t=' + Date.now());
+const { makeView } = await import('./yard_view.js?t=' + Date.now());
+const { makeYardInput } = await import('./yard_input.js?t=' + Date.now());
+const { createSense, worldOccluders } = await import('./yard_sense.js?t=' + Date.now());
+const { makeBgm } = await import('./yard_bgm.js?t=' + Date.now());
+const { makeYardCommands } = await import('./yard_commands.js?t=' + Date.now());
+const { startMemberLie, lieSideAt, stepClear } = await import('./yard_bed.js');
+const { makeYardPhoto } = await import('./yard_photo.js?t=' + Date.now());
+const { FURNITURE_SPEC } = await import('./furniture_spec.js');
+const { softFurnitureBoxes, nearbyFurniture, measureSoftParts } = await import('./soft_obstacles.js');
+const { makeSoftSim, HIP_H } = await import('./soft_sim.js');
+import { GLTFLoader } from './three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from './three/addons/three-vrm.module.min.js';
+const D = Math.PI / 180;
+const Q = new URLSearchParams(location.search);
+// Identity comes from the software, never from a body's filename. No roster means no members.
+let ROSTER;
+try { ROSTER = JSON.parse(Q.get('roster') || '[]'); } catch { throw new Error('院子名单格式不正确'); }
+const bodyFile = b => typeof b === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}\.(bbmodel|vrm)$/.test(b) && !b.includes('..');
+if (!Array.isArray(ROSTER) || ROSTER.some(p => !p || typeof p.member !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_:-]{0,63}$/.test(p.member) || !bodyFile(p.body))
+    || new Set(ROSTER.map(p => p.member)).size !== ROSTER.length) throw new Error('院子名单格式不正确');
+ROSTER = ROSTER.map(p => ({ member: p.member, name: typeof p.name === 'string' ? p.name : p.member, body: p.body, id: p.member }));
+// Explicit test URLs can load arbitrary bodies; perf=codex,gpt copies only those roster entries.
+if (!Q.has('roster') && Q.has('files')) ROSTER = Q.get('files').split(',').map((body, i) => {
+  if (!bodyFile(body)) throw new Error('身体文件名不正确');
+  return { body, id: `test-${i + 1}`, name: `测试人物 ${i + 1}` };
+});
+for (const [i, member] of (Q.get('perf') || '').split(',').slice(0, 2).entries()) {
+  const p = ROSTER.find(p => p.member === member);
+  if (p) ROSTER.push({ body: p.body, id: `perf-${i + 1}`, name: `${p.name || p.member}（测试复制品）` });
+}
+let ANIM = Q.get('anim') || 'walk', PHYS = Q.get('phys') !== '0';
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#1f2c2a');
+const people = [];
+const softSim = makeSoftSim({ metersPerUnit: WORLD.metersPerUnit, query: Q, scene, people,
+  surface: (x, z) => YARD_NAV?.surface?.(x, z), physics: () => PHYS, displayFrame: () => softDisplayFrame });
+let { load, poseTail, springs, liftCloth, liftHair, softStep, gpuPush, seamInfo, stats: softStats } = softSim;
+// ---- (2026-11-05, user: "these 3D characters are so beautiful -- can a web page do that?") a body imported as VRM -- the
+// usual format of anime 3D characters (VRoid). Shown at the same size as ours, facing the same way, moved by the same motions;
+// its hair and clothes swing by its own springs, its face can blink and change.
+const VRMMAP = { AllBody: 'hips', UpBody: 'spine', UpperBody: 'chest', AllHead: 'neck', Head: 'head',
+  LeftArm: 'leftUpperArm', LeftForeArm: 'leftLowerArm', LeftHand: 'leftHand', RightArm: 'rightUpperArm', RightForeArm: 'rightLowerArm', RightHand: 'rightHand',
+  LeftLeg: 'leftUpperLeg', LeftLowerLeg: 'leftLowerLeg', LeftFoot: 'leftFoot', RightLeg: 'rightUpperLeg', RightLowerLeg: 'rightLowerLeg', RightFoot: 'rightFoot' };
+async function loadVRM(file, home) {
+  const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
+  const gltf = await loader.loadAsync('./' + file), vrm = gltf.userData.vrm;
+  VRMUtils.removeUnnecessaryVertices(gltf.scene); VRMUtils.combineSkeletons(gltf.scene);
+  vrm.scene.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  const flip = new THREE.Group(); flip.add(vrm.scene);
+  const wrap = new THREE.Group(); wrap.add(flip); scene.add(wrap);
+  // face the way ours face: ours have the left leg at -x
+  wrap.updateMatrixWorld(true);
+  const hb = (n) => vrm.humanoid.getNormalizedBoneNode(n);
+  if (hb('leftUpperLeg').getWorldPosition(new THREE.Vector3()).x > 0) flip.rotation.y = Math.PI;
+  wrap.updateMatrixWorld(true);
+  flip.scale.setScalar(HIP_H / hb('leftUpperLeg').getWorldPosition(new THREE.Vector3()).y);
+  vrm.update(0); wrap.updateMatrixWorld(true);
+  const byName = {}; for (const [ours, h] of Object.entries(VRMMAP)) { const n = hb(h); if (n) byName[ours] = n; }
+  let tris = 0; vrm.scene.traverse(o => { if (o.isMesh && o.geometry.index) tris += o.geometry.index.count / 3; });
+  const person = { wrap, mesh: vrm.scene, home, byName, vrm, animBones: {}, wings: [], tail: [], joints: [], legs: [], legNow: [], legCaps: [], caps: [],
+                   colliderBones: { lower: [], upper: [] }, cols: { lower: [], upper: [] }, t0: Math.random() * 10, blinkAt: 1 + Math.random() * 3, tris };
+  people.push(person); softStats.totalBones += Object.keys(byName).length;
+  return person;
+}
+for (const [i, row] of ROSTER.entries()) {
+  const home = new THREE.Vector3((i - (ROSTER.length - 1) / 2) * Number(Q.get('gap') || 18), 0, 0);
+  const p = /\.vrm$/i.test(row.body) ? await loadVRM(row.body, home) : await load(row.body, home);
+  Object.assign(p, row);
+}
+await loadLibrary('./ual_clips_v3.json');
+// (motion capture, Bandai Namco Research Motiondataset-2, CC BY-NC 4.0 -- see 第三方动作/授权账本.md)
+try { await loadLibrary('./第三方动作/bandai_clips.json', 'bandai'); } catch (e) { console.warn('bandai clips not found', e); }
+for (const p of people) p.rig = makeRig(p);
+// A separate copy, with its own skeleton, texture and clock; never one of the members.
+const avatar = await load('Codex_v4p_kf.bbmodel', new THREE.Vector3()); people.pop();
+avatar.rig = makeRig(avatar); avatar.isPlayer = true; avatar.t0 = 0;
+avatar.id = 'user';
+avatar.manual = { pos: new THREE.Vector3(), yaw: 0, walking: false };
+const palette = document.createElement('canvas'), source = avatar.mesh.material.map.image;
+palette.width = source.width; palette.height = source.height;
+const paint = palette.getContext('2d'); paint.drawImage(source, 0, 0);
+const pixels = paint.getImageData(0, 0, palette.width, palette.height);
+for (let i = 0; i < pixels.data.length; i += 4) {
+  const r = pixels.data[i], g = pixels.data[i + 1], b = pixels.data[i + 2];
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 18 && b > g && b > r * 0.75) {
+    pixels.data[i] = g; pixels.data[i + 1] = b; pixels.data[i + 2] = r;
+  }
+}
+paint.putImageData(pixels, 0, 0); avatar.mesh.material.map.image = palette; avatar.mesh.material.map.needsUpdate = true;
+const labelCanvas = document.createElement('canvas'); labelCanvas.width = 128; labelCanvas.height = 64;
+const labelPaint = labelCanvas.getContext('2d'); labelPaint.fillStyle = '#123e3b'; labelPaint.fillRect(0, 0, 128, 64);
+labelPaint.fillStyle = 'white'; labelPaint.font = 'bold 44px Microsoft YaHei'; labelPaint.textAlign = 'center'; labelPaint.fillText('你', 64, 48);
+const playerLabel = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(labelCanvas), depthTest: true }));
+playerLabel.position.set(0, avatar.rig.headBox.max.y + 8, 0); playerLabel.scale.set(14, 7, 1); avatar.wrap.add(playerLabel);
+const actors = [avatar, ...people];
+// ---- motion
+const tmpE = new THREE.Euler(), tmpQ = new THREE.Quaternion();
+function addRot(a, x, y, z) { if (!a) return; tmpE.set(x, y, z, 'ZYX'); tmpQ.setFromEuler(tmpE); a.b.quaternion.copy(a.q).multiply(tmpQ); }
+// (step 2 of the motion work: the body is moved by the motion system -- motion.js -- from the motions in motions_lib.js)
+const LEGACY = { idle: '待机', walk: '女走', run: '女走' };     // (the old walk and runs were taken out -- user, 11-05)
+// ---- the chair (CHAIR, makeChair): in yard_things.js
+// (what she sits in -- a real seat, or the floor -- is read through its own frame: seat, solid parts. startSit below)
+const WALKBASE = '女走';
+const angLerp = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k, smoothK = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// ---- (11-05, user: "a book: read walking, sitting, lying down; turn its pages; and later a real book for the AIs to read")
+// The book is a thing with pages of text, read from a file (books/<name>.json: a title and its pages; ?book=<name> picks
+// another), shown on its pages. Open, it shows two pages; a page turns over the spine to the left, the right hand following
+// its edge. While she reads it turns a page every few seconds; it can also be turned from outside. What she is reading --
+// title, page number, the two pages' words -- can be asked for at any time (window.__bookAPI), so a reading AI can be given
+// exactly the page in front of her and can turn it.
+const BOOKW = 4.2, BOOKH = 5.6, FLIP_S = 1.3, AUTO_FLIP_S = 6, FIRST_FLIP_S = 2.5;
+let BOOK = { title: '（没有书）', pages: ['（空白）'] };
+try { BOOK = await (await fetch('./books/' + (Q.get('book') || '示例书') + '.json?t=' + Date.now())).json(); } catch (e) { console.warn('book not found', e); }
+const pageTexCache = new Map();
+function pageTex(i) {
+  if (pageTexCache.has(i)) return pageTexCache.get(i);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 340; const x = c.getContext('2d');
+  x.fillStyle = '#efe6d2'; x.fillRect(0, 0, 256, 340);
+  const text = i < BOOK.pages.length ? BOOK.pages[i] : '';
+  x.fillStyle = '#3b2f27'; x.font = '17px serif'; let y = 34;
+  for (const para of String(text).split('\n')) { let line = '';
+    for (const ch of para) { if (x.measureText(line + ch).width > 216) { x.fillText(line, 20, y); y += 24; line = ''; } line += ch; }
+    x.fillText(line, 20, y); y += 24; }
+  if (i < BOOK.pages.length) { x.font = '13px serif'; x.fillStyle = '#7b6a5a'; x.fillText(String(i + 1), 122, 326); }
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; pageTexCache.set(i, tx); return tx;
+}
+function makeBook(color = '#7a2f2f') {
+  const g = new THREE.Group(), cover = new THREE.MeshStandardMaterial({ color, roughness: 0.8 }), paper = new THREE.MeshStandardMaterial({ color: '#efe6d2', roughness: 0.95 });
+  const half = (s) => { const h = new THREE.Group(); h.rotation.y = -s * 0.18;                     // (a little V, the pages tipped toward her)
+    const bd = new THREE.Mesh(new THREE.BoxGeometry(BOOKW, BOOKH, 0.22), cover); bd.position.set(s * BOOKW / 2, 0, -0.2); h.add(bd);
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(BOOKW - 0.25, BOOKH - 0.3, 0.32), paper); blk.position.set(s * (BOOKW / 2 - 0.05), 0, 0.07); h.add(blk);
+    const pg = new THREE.Mesh(new THREE.PlaneGeometry(BOOKW - 0.35, BOOKH - 0.45), new THREE.MeshStandardMaterial({ roughness: 0.95 })); pg.position.set(s * (BOOKW / 2 - 0.05), 0, 0.24); h.add(pg);
+    g.add(h); return { h, pg }; };
+  const L = half(-1), Rr = half(1);
+  const flip = new THREE.Group(); flip.rotation.y = -0.18; g.add(flip); flip.visible = false;      // (the page being turned: two faces)
+  const fF = new THREE.Mesh(new THREE.PlaneGeometry(BOOKW - 0.35, BOOKH - 0.45), new THREE.MeshStandardMaterial({ roughness: 0.95 })); fF.position.set(BOOKW / 2 - 0.05, 0, 0.27); flip.add(fF);
+  const fB = new THREE.Mesh(new THREE.PlaneGeometry(BOOKW - 0.35, BOOKH - 0.45), new THREE.MeshStandardMaterial({ roughness: 0.95 })); fB.position.set(BOOKW / 2 - 0.05, 0, 0.26); fB.rotation.y = Math.PI; flip.add(fB);
+  const S = { page: 0, flipT: -1 };                                                                  // (left page = page, right = page+1)
+  const show = () => { L.pg.material.map = pageTex(S.page); Rr.pg.material.map = pageTex(S.page + 1); L.pg.material.needsUpdate = Rr.pg.material.needsUpdate = true; };
+  show();
+  g.userData.state = S;
+  g.userData.turn = () => { if (S.flipT >= 0 || S.page + 2 >= BOOK.pages.length) return false;
+    S.flipT = 0; fF.material.map = pageTex(S.page + 1); fB.material.map = pageTex(S.page + 2); fF.material.needsUpdate = fB.material.needsUpdate = true;
+    Rr.pg.material.map = pageTex(S.page + 3); Rr.pg.material.needsUpdate = true; flip.visible = true; return true; };
+  g.userData.step = (dt) => { if (S.flipT < 0) return; S.flipT += dt / FLIP_S; const k = smoothK(Math.min(1, S.flipT));
+    flip.rotation.y = -0.18 - k * (Math.PI - 0.36);                                                // (lifting toward her, over to the left)
+    if (S.flipT >= 1) { S.page += 2; S.flipT = -1; flip.visible = false; flip.rotation.y = -0.18; show(); } };
+  const tmp = new THREE.Vector3();
+  g.userData.spot = (name) => {             // (where a hand holds it: the lower outer corner of each side, from behind -- or the turning page's edge)
+    g.updateMatrixWorld(true);
+    if (name === '书右' && S.flipT >= 0) return fF.localToWorld(tmp.set((BOOKW - 0.35) / 2 - 0.2, -BOOKH * 0.18, 0.15)).clone();
+    const side = name === '书左' ? L.h : Rr.h, s = name === '书左' ? -1 : 1;
+    return side.localToWorld(tmp.set(s * BOOKW * 0.9, -BOOKH * 0.18, -0.45)).clone();
+  };
+  // (11-05, user: "a thing in her hand -- this book -- is fetched from a table or a shelf, and then stays in her hand": so
+  //  the book can be shut. Shut, its two halves fold together toward the page side: the spine at its origin, the book
+  //  standing out along +z, its covers on either side of x = 0.)
+  S.open = 1;
+  g.userData.setOpen = (o) => { o = Math.max(0, Math.min(1, o)); S.open = o; const c = 1 - o;
+    L.h.rotation.y = 0.18 + c * (Math.PI / 2 - 0.18); Rr.h.rotation.y = -0.18 - c * (Math.PI / 2 - 0.18);
+    L.h.position.x = -0.3 * c; Rr.h.position.x = 0.3 * c;
+    if (o < 0.99 && S.flipT >= 0) { S.page += 2; S.flipT = -1; show(); }
+    flip.visible = S.flipT >= 0 && o >= 0.99; };
+  g.userData.setOpen(0);
+  return g;
+}
+// ---- (11-05, user: "a thing in her hand -- this book -- has to be fetched from a table or a bookshelf, and after that it
+// stays in her hand") the books are things in the world now: four stand on a bookshelf, two lie on a table, each in its own
+// place. Asked to fetch one she walks to the nearest one free, turns to it, reaches out with her right hand and takes it;
+// then she walks back to where she was. From then on it is in her right hand, shut, whatever else she does. To read she
+// opens it (in both hands, or on the floor), and when she stops reading she shuts it and holds it again -- at the page she
+// had got to. Asked to put it back, she takes it back to its own place. Asked to read with no book in her hand, she goes
+// to fetch one first.
+// (the shelf and the table -- SHELF, TABLE, REACH_D, FURN, makeShelf, makeTable: in yard_things.js)
+const BOOKS = [];
+// (each frame: every book eases toward where it is meant to be -- on its shelf, in her hand, held open before her...)
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3();
+function booksStep(dt) {
+  const k = 1 - Math.exp(-dt * 7);
+  for (const B of BOOKS.concat(FLOWERS)) { const G = B.userData.goal, S = B.userData.state;
+    if (B.parent !== G.par) { G.par.updateMatrixWorld(true); G.par.attach(B); }   // (changing hands: where it is stays put, then eases over)
+    B.position.lerp(G.pos, k); B.quaternion.slerp(G.quat, k); B.scale.lerp(_v.set(1, 1, 1), k);
+    if (!S) continue;                                                              // (a flower: nothing to open or turn)
+    const o = S.open + (G.open - S.open) * Math.min(1, dt * 3); if (Math.abs(o - S.open) > 1e-4) B.userData.setOpen(o);
+    B.userData.step(dt); }
+}
+// (how she carries a shut book: in her right hand, upright beside her thigh, the hand on its inner side -- given where it is
+//  when she stands at rest, then turned into her hand's own frame, so it is the same on every body)
+function carryGoal(p) {
+  if (!p.carry) { const rig = p.rig, w = rig.rest.RightHand.mp, s = rig.sideX.右;
+    const M = new THREE.Matrix4().makeTranslation(w.x + s * 1.3, w.y - 3.2, w.z - BOOKW / 2);
+    M.premultiply(rig.restInv.RightHand);
+    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), sc = new THREE.Vector3(); M.decompose(pos, quat, sc);
+    p.carry = { pos, quat }; }
+  return p.carry;
+}
+// (where her hand goes to take or put back a book, for the hands' spot 物件: a little short of its handle, on her side)
+function handleSpot(p) {
+  const N = p.nav; if (!N || !N.book) return null;
+  const h = N.book.userData.home.handle, w = p.wrap.position, d = _v.set(w.x - h.x, 0, w.z - h.z).normalize();
+  return h.clone().addScaledVector(d, 1.0);
+}
+// ---- (11-05, the vase -- the last of the first smart objects: chair, book, sofa, vase) "walk to the vase, bend, put a
+// flower in". On the table, on the shelf's side: a vase, and beside it a bucket of flowers to take from (things are
+// fetched, not made in her hand). Two places to stand, at the table's edge between it and the shelf; asked to put a
+// flower in, she goes to a free one -- with both taken she waits where she is, and goes when one is free. There she takes
+// a flower from the bucket and puts it in the vase, then walks back. The flowers stay in the vase -- up to 12; past that
+// the oldest one goes. Holding a book in her right hand, she does it with her left.
+const FLOWERS = [], VASE = { x: -2.5, z: TABLE.z - 2.8, h: 7.6, slots: 12, n: 0 }, BUCKET = { x: 3, z: TABLE.z - 2.8 };
+// (the flower -- FLOWER_COLORS, makeFlower: in yard_things.js)
+const VASE_OBJ = null, BUCKET_OBJ = null;
+const FLOWER_STANDS = [];
+const VASE_MOUTH = new THREE.Vector3(VASE.x, TABLE.top + VASE.h + 0.6, VASE.z), BUCKET_PICK = new THREE.Vector3(BUCKET.x, TABLE.top + 5.5, BUCKET.z);
+// (a flower in the vase: its stem in the mouth, leaning out a little, each a different way round)
+function vaseSlot(i) {
+  const a = i * 2.4, tilt = (8 + (i % 3) * 7) * D, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(a) * tilt, 0, Math.sin(a) * tilt));
+  const pos = new THREE.Vector3(VASE.x + Math.sin(a) * 0.3, TABLE.top + 3.2, VASE.z + Math.cos(a) * 0.3);
+  return { pos, quat: q };
+}
+// (a flower in her hand: upright in her fist, given where it is when she stands at rest, in her hand's own frame)
+function flowerHandGoal(p, side) {
+  p.fcarry = p.fcarry || {};
+  if (!p.fcarry[side]) { const rig = p.rig, H = side === 'L' ? 'LeftHand' : 'RightHand', w = rig.rest[H].mp, s = side === 'L' ? rig.sideX.左 : rig.sideX.右;
+    const M = new THREE.Matrix4().makeTranslation(w.x + s * 0.3, w.y - 3.4, w.z + rig.facing.z * 0.6); M.premultiply(rig.restInv[H]);
+    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), sc = new THREE.Vector3(); M.decompose(pos, quat, sc); p.fcarry[side] = { pos, quat }; }
+  return p.fcarry[side];
+}
+function startFlower(p, t) {
+  if (!VASE_OBJ) return false;
+  const w = p.wrap.position; let best = null, bd = 1e9;
+  for (const S of FLOWER_STANDS) { if (S.by) continue; const d = S.pos.distanceTo(w); if (d < bd) { bd = d; best = S; } }
+  if (!best) { p.flowerWait = true; return; }                                  // (both places taken: she waits her turn)
+  p.flowerWait = false; best.by = p;
+  const R = Number(Q.get('circle') || CIRCLE);
+  p.nav = { kind: 'fetch', mode: 'flower', spot: best, side: p.held ? 'L' : 'R', a0: p.ang ?? 0, phase: 'walk', pos: w.clone(), yaw: p.wrap.rotation.y,
+            stand: best.pos.clone(), face: best.face, t0: t };
+  p.nav.back = new THREE.Vector3(R * Math.sin(p.nav.a0), 0, R * Math.cos(p.nav.a0));
+  // (her hand goes to the bucket, then -- the flower in it -- over to the vase's mouth: one smooth way between the two)
+  p.handleSpot = () => { const N = p.nav; if (!N || N.mode !== 'flower') return null; const s = smoothK(((N.clock || 0) - 1.0) / 0.9);
+    return BUCKET_PICK.clone().lerp(VASE_MOUTH, s); };
+}
+// ---- (11-05, user: "no more objects for now -- finish the interactions first") the first interactions agreed: holding
+// hands, a hug, sitting side by side, lifting her up. The rule agreed with them: the one who starts does it first; the
+// other gets the message and decides herself whether to go on -- she may say no. On this test page no one is connected to
+// decide, so a switch stands in for her answer (对方拒绝); later her own AI answers.
+// Pairs on this page: 1 asks 2, 3 asks 4, 5 asks 6.
+let REFUSE = Q.get('refuse') === '1';
+const PAIR_GAP = 15;   // (8 first: skirts and sleeves overlapped -- a hanging hand is ~8.5 from her middle, so at 15 the two hands meet as they hang)
+const rightOf = (q) => { const y = q.wrap.rotation.y, s = q.rig.sideX ? q.rig.sideX.右 : 1; return new THREE.Vector3(Math.cos(y) * s, 0, -Math.sin(y) * s); };
+const fwdOf = (q) => { const y = q.wrap.rotation.y, fz = q.rig.facing ? q.rig.facing.z : -1; return new THREE.Vector3(Math.sin(y) * fz, 0, Math.cos(y) * fz); };
+const circlePt = (a) => { const R = Number(Q.get('circle') || CIRCLE); return new THREE.Vector3(R * Math.sin(a), 0, R * Math.cos(a)); };
+// (where the one who asked goes, by the one asked: for hands, at her left side, the same way round)
+// (round 2: one pair never met -- the one asked stood behind the sofa, and the place at her left was inside it. Her left
+//  if there is room there, else her right; the hands used follow the side)
+// (11-05, user, after the first hug stood them face to face: "that one, like a kiss, can be kept too" -- so it is its own:
+//  亲吻, the hug as close as it first was, the faces toward each other. Like everything here, she may say no.)
+const FACE_TO_FACE = { hug: 1, kiss: 1, carry: 1, spin: 1, head: 1, face: 1 }, KISS_GAP = 7;
+const FACE_GAP = (k) => ['head', 'face'].includes(k) ? 0.44 / WORLD.metersPerUnit : k === 'kiss' ? KISS_GAP : k === 'carry' ? 7 : k === 'spin' ? 8.5 : HUG_GAP;
+// (11-05, user: "and a hug from behind" -- she who asks comes up behind the other, facing the same way, and puts her arms
+//  round her waist from behind; the other lays her hands on those arms. 6.5 behind: close, her front to the other's back.)
+const BACK_GAP = 8.5;   // (round 2, user: "the hug from behind is too close" -- 6.5 had one inside the other)
+function sideSpot(p, q) {
+  if (p.inter && p.inter.kind === 'back') return q.wrap.position.clone().addScaledVector(fwdOf(q), -BACK_GAP);   // (right behind her)
+  // The viewer approaches a carry without pushing the eye into her face; the same clear spot is kept for setting down.
+  if (p.inter && FACE_TO_FACE[p.inter.kind]) return (p.inter.home || q.wrap.position).clone().addScaledVector(p.inter.homeFwd || fwdOf(q), p.isPlayer && p.inter.kind === 'carry' ? 0.5 / WORLD.metersPerUnit : FACE_GAP(p.inter.kind));   // (right in front of her)
+  const s = (p.inter && p.inter.side) || -1; return q.wrap.position.clone().addScaledVector(rightOf(q), s * PAIR_GAP); }
+// (11-05, the hug: face to face, 7 apart -- close, but not one inside the other)
+const HUG_GAP = 10;   // (round 2, user: "too close -- you could kiss": 7 had their faces in each other; 10, and heads turned aside)
+const pairFace = (p, q) => q.wrap.rotation.y + (p.inter && FACE_TO_FACE[p.inter.kind] ? Math.PI : 0);
+function roomAt(v, me) {
+  for (const F of FURN) if (v.x > F.min.x - 4 && v.x < F.max.x + 4 && v.z > F.min.y - 4 && v.z < F.max.y + 4) return false;
+  return !people.some(o => o !== me && Math.hypot(o.wrap.position.x - v.x, o.wrap.position.z - v.z) < 2 * BODY_R && !(o.inter && o.inter.other === me));
+}
+// (where a hand goes, for this pair: holding hands, both hands meet halfway between them, a little in front, at the
+//  height her hand hangs -- each a hair to her own side, so the two hands don't sit in one another)
+function pairSpotOf(me, side) {
+  const I = me.inter; if (!I || !I.other) return null; const o = I.other;
+  if (['head', 'face'].includes(I.kind)) {
+    if (I.role !== 'init') return null;
+    const hb = o.rig.headBox, size = hb.getSize(new THREE.Vector3()), point = hb.getCenter(new THREE.Vector3());
+    if (I.kind === 'head') { point.y = hb.max.y + 0.4; point.z += o.rig.facing.z * size.z * 0.2; }
+    else { point.x += o.rig.sideX.左 * size.x * 0.28; point.y = hb.min.y + size.y * 0.4; point.z = (o.rig.facing.z < 0 ? hb.min.z : hb.max.z) + o.rig.facing.z * 0.5; }
+    return point.applyMatrix4(o.rig.restInv.Head).applyMatrix4(o.byName.Head.matrixWorld);
+  }
+  if (I.kind === 'hand') {
+    const init = I.role === 'init' ? me : o, recv = I.role === 'init' ? o : me;
+    const viewer = init.isPlayer || recv.isPlayer;
+    const mid = init.wrap.position.clone().add(recv.wrap.position).multiplyScalar(0.5).addScaledVector(fwdOf(recv), viewer ? 0.35 / WORLD.metersPerUnit : 1.6);
+    // (as high as their hands hang from where their shoulders are now -- standing, or sitting, when the hands come down
+    //  onto the seat between them)
+    const drop = (q) => q.rig.rest.RightArm.mp.y - q.rig.rest.RightHand.mp.y, sh = (q) => q.byName.RightArm.getWorldPosition(new THREE.Vector3()).y;
+    mid.y = (sh(me) - drop(me) + sh(o) - drop(o)) / 2 + (viewer ? 0.14 / WORLD.metersPerUnit : 1.5);
+    const toMe = me.wrap.position.clone().sub(mid); toMe.y = 0; toMe.normalize();
+    return mid.addScaledVector(toMe, 0.5);
+  }
+  if (I.kind === 'carry') {
+    if (I.role === 'init') {                // (her arms: one under the other's back, one under her knees)
+      const back = side === '左', V3 = THREE.Vector3;
+      if (back) { const cb = o.rig.chestBox, c = cb.getCenter(new V3()).applyMatrix4(o.rig.restInv.UpperBody).applyMatrix4(o.byName.UpperBody.matrixWorld);
+        return c.add(new V3(0, -cb.getSize(new V3()).z / 2 - 0.6, 0)); }
+      const L = o.byName.LeftLowerLeg, R = o.byName.RightLowerLeg; if (!L || !R) return null;
+      return L.getWorldPosition(new V3()).add(R.getWorldPosition(new V3())).multiplyScalar(0.5).add(new V3(0, -1.6, 0));
+    }
+    // (the one carried: an arm round her neck -- the back of it, a little below her head)
+    return o.byName.Head.getWorldPosition(new THREE.Vector3()).addScaledVector(fwdOf(o), -1.6).add(new THREE.Vector3(0, -3, 0));
+  }
+  if (I.kind === 'spin') {
+    if (I.role === 'init') {                // (her hands at the other's waist, on her sides)
+      const lat = rightOf(me).multiplyScalar(side === '右' ? 1 : -1), cb = o.rig.chestBox, cs = cb.getSize(new THREE.Vector3());
+      const c = cb.getCenter(new THREE.Vector3()).applyMatrix4(o.rig.restInv.UpperBody).applyMatrix4(o.byName.UpperBody.matrixWorld);
+      c.y -= cs.y * 0.7; return c.addScaledVector(lat, cs.x / 2 + 0.3);
+    }
+    // (the one spun: her hands on the other's shoulders -- her left on the other's right, face to face)
+    const S = o.byName[side === '左' ? 'RightArm' : 'LeftArm']; return S ? S.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.2, 0)).addScaledVector(fwdOf(o), 0.8) : null;
+  }
+  if (I.kind === 'back') {
+    // (from behind: her hands meet in front of the other's waist, a little apart; the other's hands lie on them, a
+    //  little further out in front -- all at the waist of the one held, both facing the same way so "her right" is one side)
+    const held = I.role === 'init' ? o : me, lat = rightOf(held).multiplyScalar(side === '右' ? 1 : -1), fw = fwdOf(held);
+    const cb = held.rig.chestBox, cs = cb.getSize(new THREE.Vector3());
+    const c = cb.getCenter(new THREE.Vector3()).applyMatrix4(held.rig.restInv.UpperBody).applyMatrix4(held.byName.UpperBody.matrixWorld);
+    c.y -= cs.y * 0.65;
+    return c.addScaledVector(fw, cs.z / 2 + (I.role === 'init' ? 0.9 : 1.8)).addScaledVector(lat, cs.x * (I.role === 'init' ? 0.22 : 0.3));
+  }
+  if (FACE_TO_FACE[I.kind]) {
+    // (arms round the other: each hand to her back, coming round her side -- not through her: to just behind her side,
+    //  as wide as her chest. She who asked holds round the shoulders, the other round the waist, so the arms don't cross)
+    // (round 2: from the middle of her chest block, carried by her chest as it is now -- the chest bone's own pivot sits
+    //  1.3 off to one side and toward the front, so the hands came out lopsided and on her sides, not her back)
+    const lat = rightOf(me).multiplyScalar(side === '右' ? 1 : -1), back = fwdOf(o).multiplyScalar(-1);
+    const cb = o.rig.chestBox, cs = cb.getSize(new THREE.Vector3()), half = cs.x / 2, depth = cs.z / 2;
+    const c = cb.getCenter(new THREE.Vector3()).applyMatrix4(o.rig.restInv.UpperBody).applyMatrix4(o.byName.UpperBody.matrixWorld);
+    c.y += I.role === 'init' ? cs.y * 0.1 : -cs.y * 0.6;               // (round the shoulders; round the waist)
+    return c.addScaledVector(lat, half * 0.8).addScaledVector(back, depth + 0.8);
+  }
+  return null;
+}
+// (each body keeps its own clock here -- t is hers; the other's is her last one, qt)
+const qt = (q) => q.lastT ?? 0;
+// Reactions to the viewer's touch: head motion and expression remain visible in first person.
+MOTIONS['被摸头'] = { kind: 'words', len: 3.2, keys: [
+  { t: 0, 头点: 0, 头歪: 0, 表情: 'calm' },
+  { t: 0.6, 头点: 13, 头歪: -4, 表情: 'smile' },
+  { t: 1.2, 头点: 16, 头歪: 4 }, { t: 1.9, 头点: 12, 头歪: -4 },
+  { t: 2.6, 头点: 8, 头歪: 2 }, { t: 3.2, 头点: 0, 头歪: 0, 表情: 'calm' } ] };
+MOTIONS['被摸脸'] = { kind: 'words', len: 3.2, keys: [
+  { t: 0, 头点: 0, 头转: 0, 头歪: 0, 表情: 'calm' },
+  { t: 0.65, 头点: 5, 头转: -10, 头歪: 9, 表情: 'shy' },
+  { t: 1.6, 头点: 8, 头转: -6, 头歪: 12 },
+  { t: 2.5, 头点: 5, 头转: -4, 头歪: 7 },
+  { t: 3.2, 头点: 0, 头转: 0, 头歪: 0, 表情: 'calm' } ] };
+// (11-14, user) Held -- in someone's arms, by the hand, from behind -- she can get down herself: asked for 下来 (homenet
+// GET_DOWN), the pair lets go (carried, she is set down as on 放开) and this short settling plays, so her command ends
+// as done; not held, there is nothing to get down from and it is not done (pose).
+MOTIONS['下来'] = { kind: 'words', len: 1.4, keys: [
+  { t: 0, 头点: 0, 头歪: 0 }, { t: 0.7, 头点: 6, 头歪: 3 }, { t: 1.4, 头点: 0, 头歪: 0 } ] };
+// The viewer reaches with the actual arm; the shared pair target follows the member's moving head.
+for (const name of ['摸头', '摸脸']) MOTIONS[name] = { kind: 'words', len: 3.2, layer: 'up', keys: [
+  { t: 0, 右手到: '对方', 右手到程度: 0 }, { t: 0.65, 右手到程度: 1 },
+  { t: 2.5, 右手到程度: 1 }, { t: 3.2, 右手到程度: 0 } ] };
+// ai (11-14, user: a member starts it with another member, yard_commands): the one asked answers herself -- her own AI,
+// by her home_answer (I.answer) -- not the switch; she who asked waits beside her for it ('asked'), and either of them
+// stays where she is once they let go, instead of walking back onto the test page's round.
+function startInter(kind, p, q, t, ai = false) {
+  if (!p || !q || p.inter || q.inter || p.nav || q.nav || p.vrm || q.vrm) return false;
+  stop(p.rig, t); stop(q.rig, qt(q));
+  p.shadowAng = p.ang ?? 0;
+  p.inter = { kind, role: 'init', other: q, phase: 'go', t0: t, side: -1, ai };
+  q.inter = { kind, role: 'recv', other: p, phase: 'consider', t0: qt(q), stop: true, ai };
+  // (the outer side of the round first: walking the round hand in hand, the inner one runs into the sofa and the shelf)
+  const L = sideSpot(p, q); p.inter.side = 1; const Rt = sideSpot(p, q);
+  const pref = Math.hypot(Rt.x, Rt.z) > Math.hypot(L.x, L.z) ? [1, -1] : [-1, 1];
+  p.inter.side = pref.find(s => { p.inter.side = s; return roomAt(sideSpot(p, q), p); }) ?? pref[0];
+  let approach = [];
+  if (p.manual) {
+    const goal = sideSpot(p, q), f = fwdOf(q), r = rightOf(q);
+    const paths = kind === 'back' ? [-1, 1].map(s => [
+      q.wrap.position.clone().addScaledVector(r, s * PAIR_GAP).addScaledVector(f, BACK_GAP),
+      q.wrap.position.clone().addScaledVector(r, s * PAIR_GAP).addScaledVector(f, -BACK_GAP), goal,
+    ]) : [[goal]];
+    const path = paths.find(path => !YARD_NAV || path.every((v, i) => YARD_NAV.clear(i ? path[i - 1] : p.wrap.position, v)));
+    if (!path) { p.inter = null; q.inter = null; return false; }
+    approach = path.slice(0, -1);
+  }
+  p.pairSpot = (n) => pairSpotOf(p, n); q.pairSpot = (n) => pairSpotOf(q, n);
+  // (she who asks sets off at once -- "the one who starts does it first")
+  p.nav = { kind: 'go', phase: 'walk', pos: p.wrap.position.clone(), yaw: p.wrap.rotation.y, stand: sideSpot(p, q), face: q.wrap.rotation.y, t0: t, approach };
+  return true;
+}
+function goBack(p, t) {                    // (she who asked goes back to her place on the round -- where it has got to by now)
+  if (p.inter && p.inter.ai) { p.nav = null; p.inter = null; p.stay = true; return; }   // (in the home: she stays there)
+  if (p.manual) { p.manual.pos.copy(p.wrap.position); p.manual.yaw = p.wrap.rotation.y; p.nav = null; p.inter = null; return; }
+  p.inter.phase = 'back';
+  p.nav = { kind: 'go', phase: 'walk2', pos: p.wrap.position.clone(), yaw: p.wrap.rotation.y, back: circlePt(p.shadowAng), t0: t };
+}
+// ---- (11-05, user: "a princess carry, and holding her round the waist from the front and spinning") the one who asked
+// moves the other: her place, height and way round, each frame (pairCtl), while the motions shape both bodies.
+//  carry: the other is lifted (1.3 s) from where she stood to lying across the arms in front of her -- feet to her right,
+//         head to her left, at the height of her forearms -- held there, and on 放开 set down again where she stood.
+//  spin:  lifted a little by the waist, the two turn round their middle twice (~3.6 s), then down, and they let go.
+const yawFacing = (q, d) => { const fz = q.rig.facing ? q.rig.facing.z : -1; return Math.atan2(d.x / fz, d.z / fz); };
+// The player's partner keeps the offset reached by the approach, rotated with the player.
+// (11-08, user: "抱起放下后 尾巴消失": standAt gives no height where one cannot stand -- a rail, a wall, the edge -- and
+//  the partner's place took that missing height for a frame; the tail's spring kept the bad number for good. A place
+//  where no floor answers keeps the height it had.)
+const groundY = (x, z, keep) => { const y = WALK_WORLD.standAt(x, z, BODY_R).y; return Number.isFinite(y) ? y : keep; };
+function pairGround(p, pos, yaw) {
+  const T = p.inter.travel, at = T.offset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw - T.yaw).add(pos);
+  at.y = groundY(at.x, at.z, pos.y);
+  return at;
+}
+// (11-08, user: hand in hand, "我转身的话 她们像是个纸板一样 没有过渡": her place beside you was turned with you in the
+//  same frame. Now the hand pulls and she follows: her place goes round you on an arc, a beat behind (at most ~200°/s
+//  and never more than ~45° behind), she turns to your way a little later than you, and she steps while she catches up.
+//  Walking straight she keeps her place at your side, so the hands stay together.)
+const FOLLOW_RATE = 5, FOLLOW_MAX = 3.5, FOLLOW_LAG = 0.8, FOLLOW_TURN = 4;
+function followPlace(q, p, want, yaw, dt) {
+  const c = p.wrap.position, wa = Math.atan2(want.x - c.x, want.z - c.z), wr = Math.hypot(want.x - c.x, want.z - c.z);
+  const F = q.inter.follow || (q.inter.follow = { ang: wa, r: wr, yaw, stepping: false });
+  const k = 1 - Math.exp(-dt * FOLLOW_RATE), d = Math.atan2(Math.sin(wa - F.ang), Math.cos(wa - F.ang));
+  let step = Math.max(-FOLLOW_MAX * dt, Math.min(FOLLOW_MAX * dt, d * k));
+  if (Math.abs(d - step) > FOLLOW_LAG) step = d - Math.sign(d) * FOLLOW_LAG;
+  F.ang += step; F.r += (wr - F.r) * k;
+  F.yaw = angLerp(F.yaw, yaw, 1 - Math.exp(-dt * FOLLOW_TURN));
+  F.stepping = Math.abs(d) > 0.05;
+  const pos = new THREE.Vector3(c.x + Math.sin(F.ang) * F.r, 0, c.z + Math.cos(F.ang) * F.r);
+  pos.y = groundY(pos.x, pos.z, want.y);
+  return { pos, yaw: F.yaw };
+}
+function pairCtl(p, t) {
+  const I = p.inter, q = I.other, R0 = Number(Q.get('circle') || CIRCLE);
+  I.myPos = I.myPos || p.wrap.position.clone(); I.myYaw = I.myYaw ?? p.wrap.rotation.y;
+  const place = (pos, yaw) => { q.inter.place = { pos, yaw }; };
+  if (I.kind === 'carry') {
+    if (I.travel && I.phase === 'carry') {
+      I.myPos.copy(p.manual.pos); I.myYaw = p.manual.yaw;
+      I.from = { pos: pairGround(p, I.myPos, I.myYaw), yaw: I.myYaw + Math.PI };
+    }
+    p.wrap.position.copy(I.myPos); p.wrap.rotation.y = I.myYaw;
+    const f = fwdOf(p), r = rightOf(p), hipY = q.rig.rest.AllBody.mp.y;
+    const hold = I.myPos.clone().addScaledVector(f, p.isPlayer ? 0.30 / WORLD.metersPerUnit : 5.2).addScaledVector(r, 2.2); hold.y = p.rig.rest.RightArm.mp.y - 9 - hipY + (p.manual ? I.myPos.y : 0);
+    const holdYaw = yawFacing(q, r);
+    let k = 1;
+    if (I.phase === 'lift') { k = smoothK((t - I.t1) / 1.3); if (k >= 1) { I.phase = 'carry'; q.inter.phase = 'carry'; } }
+    else if (I.phase === 'down') { k = 1 - smoothK((t - I.t2) / 1.3);
+      if (k <= 0) {
+        if (q.manual) { q.manual.pos.copy(I.from.pos); q.manual.yaw = I.from.yaw; }
+        q.inter = null; q.wrap.position.copy(I.from.pos); q.wrap.rotation.y = I.from.yaw; p.inter.phase = 'back'; goBack(p, t); return; } }
+    place(I.from.pos.clone().lerp(hold, k), angLerp(I.from.yaw, holdYaw, k));
+  } else if (I.kind === 'spin') {
+    const tau = t - I.t1, gap = FACE_GAP('spin');
+    const h = 3.5 * (smoothK(tau / 0.6) - smoothK((tau - 4.2) / 0.6)), th = 4 * Math.PI * smoothK((tau - 0.5) / 3.6);
+    const u = I.u0.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), th);
+    const mine = I.C.clone().addScaledVector(u, gap / 2), hers = I.C.clone().addScaledVector(u, -gap / 2); hers.y = h;
+    p.wrap.position.copy(mine); p.wrap.rotation.y = yawFacing(p, u.clone().negate());
+    place(hers, yawFacing(q, u));
+    if (tau > 4.9) {                          // (down again: they let go; she stays where the turning left her, on the round from there)
+      stopUp(p.rig, t); stop(q.rig, qt(q)); q.inter = null; q.wrap.position.copy(hers.setY(0)); q.ang = Math.atan2(hers.x, hers.z); q.lane = Math.hypot(hers.x, hers.z) - R0; q.laneV = 0;
+      p.inter.phase = 'back'; goBack(p, t); }
+  }
+}
+function separatePair(init, recv) {
+  const gap = 2 * BODY_R + 0.1, from = init.wrap.position, other = recv.wrap.position;
+  if (Math.hypot(from.x - other.x, from.z - other.z) >= gap) return true;
+  const heading = Math.atan2(from.x - other.x, from.z - other.z);
+  for (const distance of [gap, gap + 0.2 / WORLD.metersPerUnit]) for (let i = 0; i < 16; i++) {
+    const angle = heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8;
+    const pos = new THREE.Vector3(other.x + Math.sin(angle) * distance, from.y, other.z + Math.cos(angle) * distance);
+    const floor = WALK_WORLD.standAt(pos.x, pos.z, BODY_R);
+    if (!floor.ok || (YARD_NAV && !YARD_NAV.clear(from, pos)) || !roomAt(pos, init)) continue;
+    if (actors.some(q => q !== init && q !== recv && Math.hypot(pos.x - q.wrap.position.x, pos.z - q.wrap.position.z) < gap)) continue;
+    pos.y = floor.y; from.copy(pos);
+    if (init.manual) { init.manual.pos.copy(pos); init.manual.walking = false; }
+    return true;
+  }
+  return false;
+}
+function releasePair(a, t) {
+  const I = a.inter; if (!I) return; const o = I.other, init = I.role === 'init' ? a : o, recv = I.role === 'init' ? o : a;
+  if (['head', 'face'].includes(I.kind)) stop(recv.rig, qt(recv));
+  if (init.inter && init.inter.kind === 'carry' && (init.inter.phase === 'lift' || init.inter.phase === 'carry')) {   // (carried: she is set down first)
+    init.inter.phase = 'down'; init.inter.t2 = qt(init); if (recv.inter) recv.inter.phase = 'down'; stop(recv.rig, qt(recv)); stopUp(init.rig, qt(init)); return; }
+  if (init.inter && init.inter.kind === 'spin' && init.inter.phase === 'spin') return;   // (turning: it ends by itself)
+  if (!separatePair(init, recv) && !separatePair(recv, init)) return false;
+  stopUp(init.rig, qt(init)); stopUp(recv.rig, qt(recv)); recv.inter = null;
+  if (init.nav && init.nav.kind === 'go' && init.nav.phase === 'walk2') return;
+  init.nav = null; goBack(init, qt(init));
+}
+// (hand in hand, asked to sit on the sofa: the one who asked finds two seats side by side, free, and each goes to hers --
+//  on the side each is on, so the hands stay between them -- and they sit down still holding hands)
+function pairSofa(p, t) {
+  const q = p.inter.other, idx = SEATS.map((s, i) => i).filter(i => i + 1 < SEATS.length && !SEATS[i].userData.by && !SEATS[i + 1].userData.by);
+  if (!idx.length) return false;
+  const mid = p.wrap.position.clone().add(q.wrap.position).multiplyScalar(0.5);
+  const i = idx.sort((a, b) => SEATS[a].getWorldPosition(new THREE.Vector3()).distanceTo(mid) - SEATS[b].getWorldPosition(new THREE.Vector3()).distanceTo(mid))[0];
+  const A = SEATS[i], Bs = SEATS[i + 1], y = A.userData.face, s = q.rig.sideX ? q.rig.sideX.右 : 1;
+  const right = new THREE.Vector3(Math.cos(y) * s, 0, -Math.sin(y) * s), bRight = Bs.getWorldPosition(new THREE.Vector3()).sub(A.getWorldPosition(new THREE.Vector3())).dot(right) > 0;
+  // (she who asked is at the other's left (side -1) or right (+1): her seat is the one on that side)
+  const [mine, hers] = (p.inter.side < 0) === bRight ? [A, Bs] : [Bs, A];
+  p.ang = p.shadowAng ?? p.ang;                                     // (she goes back to her own place on the round, after)
+  startSofa(p, '坐沙发', t, mine); startSofa(q, '坐沙发', qt(q), hers);
+  return true;
+}
+function goStep(p, t, dt, roundSpeed) {
+  const N = p.nav, I = p.inter;
+  if (N.phase === 'walk') { if (I && I.other) N.stand = sideSpot(p, I.other);
+    if (walkStep(p, N, N.approach?.[0] || N.stand, dt)) {
+      if (N.approach?.length) N.approach.shift();
+      else { N.phase = 'turn'; N.t0 = t; N.yaw0 = N.yaw; }
+    } }
+  else if (N.phase === 'turn') { N.face = pairFace(p, I.other); const k = smoothK((t - N.t0) / 0.8); N.yaw = angLerp(N.yaw0, N.face, k);
+    if (k >= 1) { p.nav = null;
+      // (her own AI still deciding: she stands there asking, still, until the answer comes -- pose: meet, or a "no")
+      if (I.ai && I.other.inter && I.other.inter.phase === 'consider') { I.phase = 'asked'; I.stop = true; }
+      else meet(p, t); } }
+  // (round 2: walking the round, her place on it keeps going at her own pace -- she could never catch it. So she steps
+  //  back onto the round where she is, and then goes a little faster round it till she is in her place again)
+  else if (N.phase === 'walk2') {
+    // (not onto the round right where the other one is -- a little ahead of her, or behind, toward her own place)
+    if (roundSpeed > 0 && N.rejoin === undefined) { const o = I && I.other, oa = o ? Math.atan2(o.wrap.position.x, o.wrap.position.z) : Math.atan2(N.pos.x, N.pos.z);
+      // (behind her: a place ahead would move away as fast as she walks; then she catches up, passing her by a lane)
+      const R0 = Number(Q.get('circle') || CIRCLE); N.rejoin = oa - 16 / R0; }
+    if (roundSpeed > 0) N.rejoin += dt * roundSpeed / Number(Q.get('circle') || CIRCLE);
+    N.back = roundSpeed > 0 ? circlePt(N.rejoin) : circlePt(p.shadowAng);
+    // (round 3: near it she slowed to arrive, and it walked on -- she trailed it 2.7 behind for good. Walking the round,
+    //  within 3.5 she is back on it, from just where she is: her angle and lane taken from there, so nothing jumps)
+    if (walkStep(p, N, N.back, dt) || (roundSpeed > 0 && N.pos.distanceTo(N.back) < 3.5)) {
+      if (roundSpeed > 0) { const R0 = Number(Q.get('circle') || CIRCLE); p.ang = Math.atan2(N.pos.x, N.pos.z); p.lane = Math.hypot(N.pos.x, N.pos.z) - R0; p.laneV = 0;
+        p.catchAng = p.shadowAng; p.nav = null; p.inter = null; }
+      else { N.phase = 'turn2'; N.t0 = t; N.yaw0 = N.yaw; } } }
+  else if (N.phase === 'turn2') { const home = Math.PI + p.shadowAng + Math.PI / 2, k = smoothK((t - N.t0) / 0.8); N.yaw = angLerp(N.yaw0, home, k);
+    if (k >= 1) { p.ang = p.shadowAng; p.nav = null; p.inter = null; } }
+  if (p.nav === N) { p.wrap.position.copy(N.pos); p.wrap.rotation.y = N.yaw; }
+  return true;
+}
+// The two meet: she who asked is beside the other, and the other has not said no -- each one's part of it begins.
+function meet(p, t) {
+  const I = p.inter; I.stop = false; I.phase = 'together'; I.other.inter.phase = 'together';
+  {
+      if (I.kind === 'carry' || I.kind === 'spin') { const q = I.other;           // (lifting her: the one who asked moves her -- see pairCtl)
+        I.t1 = t; I.phase = I.kind === 'carry' ? 'lift' : 'spin'; q.inter.phase = I.phase;
+        I.from = { pos: q.wrap.position.clone(), yaw: q.wrap.rotation.y };
+        I.C = p.wrap.position.clone().add(q.wrap.position).multiplyScalar(0.5); I.u0 = p.wrap.position.clone().sub(I.C).setY(0).normalize();
+        if (I.kind === 'carry') { // (which of her hands is toward the one carrying her, once she lies across her arms)
+          play(p.rig, '公主抱', MOTIONS, t); play(q.rig, '被公主抱', MOTIONS, qt(q)); }
+        else { play(p.rig, '抱腰转', MOTIONS, t); play(q.rig, '被抱转', MOTIONS, qt(q)); } }
+      else if (['head', 'face'].includes(I.kind)) {
+        const mv = I.kind === 'head' ? '摸头' : '摸脸'; play(p.rig, mv, MOTIONS, t); play(I.other.rig, '被' + mv, MOTIONS, qt(I.other)); }
+      else if (FACE_TO_FACE[I.kind]) { const mv = I.kind === 'kiss' ? '亲吻' : '拥抱';     // (face to face: both stay where they are)
+        play(p.rig, mv, MOTIONS, t); play(I.other.rig, mv, MOTIONS, qt(I.other)); }
+      else if (I.kind === 'back') { play(p.rig, '后背抱', MOTIONS, t); play(I.other.rig, '被后背抱', MOTIONS, qt(I.other)); }   // (from behind: both stay)
+      else { I.other.inter.stop = false;
+        const atLeft = I.side < 0;     // (at her left: my right hand in her left; at her right: my left in her right)
+        play(p.rig, atLeft ? '牵手' : '牵手左', MOTIONS, t); play(I.other.rig, atLeft ? '牵手左' : '牵手', MOTIONS, qt(I.other)); } } }
+// (the one asked: she has the message; a moment later she answers -- here, the switch answers for her)
+function interStep(p, t) {
+  const I = p.inter; if (!I || I.role !== 'recv' || I.phase !== 'consider' || t - I.t0 < 0.9) return;
+  if (I.ai && !I.answer) return;   // (in the home her own AI answers, when she chooses to: home_answer, yard_commands)
+  const o = I.other;
+  if (I.ai ? I.answer === 'no' : REFUSE) { I.phase = 'refuse'; play(p.rig, '摇头', MOTIONS, t); p.exprFor = { e: 'sad', until: t + 2.5 };
+    o.exprFor = { e: 'sad', until: qt(o) + 3 }; o.nav = null; goBack(o, qt(o)); I.endAt = t + 2.2; }
+  else { I.phase = 'wait'; p.exprFor = { e: 'smile', until: t + 2.5 }; }
+}
+// (asked from outside -- a button -- it starts in her own next frame, by her own clock)
+window.__inter = (kind, i, j) => { const pairs = i === undefined ? [[0, 1], [2, 3], [4, 5]] : [[i, j]];
+  for (const [a, b] of pairs) if (people[a] && people[b]) people[a].askInter = { kind, q: people[b] }; };
+window.__release = () => { for (const p of actors) if (p.inter) p.releaseAsk = true; };
+window.__refuse = (v) => { REFUSE = !!v; };
+const HOLD_POS = new THREE.Vector3(0, -2.6, -6.6), HOLD_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-55 * D, 0, 0));
+function bookFor(p, dt, t) {              // (where the book in her hand is meant to be: shut in her right hand; open before her chest, or on the floor)
+  const B = p.held; p.book = B || null; if (!B) return;
+  // (the reading may be the action -- reading lying down, sitting on a chair -- or on the hands' layer -- reading standing,
+  //  walking, or sitting on the sofa)
+  const Lr = p.rig.layers, A = [Lr.up, Lr.act].find(x => x && !x.ending && x.m.book), mode = A && A.m.book, G = B.userData.goal;
+  if (B.userData.taking) return;           // (just taken: still coming from its place into her hand -- see fetchStep)
+  if (mode === 'hold') { G.par = p.byName.UpperBody; G.pos.copy(HOLD_POS); G.quat.copy(HOLD_Q); G.open = 1; }
+  else if (mode === 'floor') {             // (lying open on the floor, in front of her head, its foot toward her)
+    // (round 2, user: lying down there was no page turning to be seen -- the book lay under her chin, the turning page hidden
+    //  by her head and hair: it lies further out now, in front of her head)
+    const hw = p.byName.Head.getWorldPosition(new THREE.Vector3()), y = p.wrap.rotation.y;
+    G.par = scene; G.pos.set(hw.x - Math.sin(y) * 8, 0.45, hw.z - Math.cos(y) * 8); G.quat.setFromEuler(new THREE.Euler(-Math.PI / 2, y, 0, 'YXZ')); G.open = 1;
+  } else { const c = carryGoal(p); G.par = p.byName.RightHand; G.pos.copy(c.pos); G.quat.copy(c.quat); G.open = 0; }
+  if (!mode) { B.userData.ready = null; return; }
+  // (reading: a page now and then, once her hands are on the book)
+  // (the first page turns ~2.5 s after she has settled with it -- not 7 s after it appeared -- then every 6 s)
+  const settled = A.w > 0.95 && !A.ending && t - A.t0 > A.m.len && B.userData.state.open > 0.98;
+  if (!settled) B.userData.ready = null; else if (B.userData.ready == null) { B.userData.ready = t; B.userData.lastFlip = t - AUTO_FLIP_S + FIRST_FLIP_S; }
+  if (settled && t - B.userData.lastFlip > AUTO_FLIP_S) { if (B.userData.turn()) B.userData.lastFlip = t; }
+}
+// (for a reading AI, and for testing: what each one has open, and turning her page)
+window.__bookAPI = {
+  title: () => BOOK.title, pages: () => BOOK.pages.length,
+  read: (i = 0) => { const p = people[i], B = p && p.book; if (!B) return null; const s = B.userData.state;
+    return { title: BOOK.title, leftPage: s.page + 1, rightPage: s.page + 2, left: BOOK.pages[s.page] ?? '', right: BOOK.pages[s.page + 1] ?? '', turning: s.flipT >= 0 }; },
+  turn: (i = 0) => { const B = people[i] && people[i].book; return B ? B.userData.turn() : false; },
+};
+// (11-16, user: "找个地方坐" made a chair out of nothing on the lawn, and it stayed there after she left.) She sits on a
+// real seat only -- a bench, the stone steps, a chair, a cushion: the one near where she said (p.sitPlan, yard_commands),
+// else the nearest free one she can walk to within SEAT_NEAR_M. None: she kneels where she is (坐垫正坐 on the floor).
+// No chair is ever made for her. (Lying down goes to a bed: startMemberLie.)
+const SEAT_NEAR_M = 6, SEAT_REACH_M = 1;
+const seatYaw = s => s.userData.face ?? new THREE.Euler().setFromQuaternion(s.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+const realSeats = () => WORLD_BUILT ? WORLD_BUILT.seats : [];
+const seatItem = s => WORLD_BUILT?.props.items.find(i => i.seats?.includes(s));
+// (11-16, user, after three rounds of exceptions for tables and neighbours: "a little brushing is fine as long as it
+// does not show; no pile of rules for this one step".) The last step, off the walking cells to the seat's standing point
+// (under SEAT_REACH_M), is slid into with the sitting -- people and furniture are not checked; walls only. The same
+// rule as a bed side's last step: yard_bed stepClear.
+function lastStepClear(p, a, b, s) {
+  return stepClear(WORLD_BUILT, a, b, YARD_NAV?.radius ?? 0.2 / WORLD.metersPerUnit);
+}
+window.__lastStepClear = lastStepClear;
+// A seat she can take: free, its standing point near a walking cell (via, when not on it), that cell reachable from her,
+// and the last step from that cell to the seat clear.
+function seatWay(p, s) {
+  if (s.userData.by && s.userData.by !== p) return null;
+  if (s.userData.stands && WORLD_BUILT.props.checkSeat && !WORLD_BUILT.props.checkSeat(p, s, { motions: MOTIONS }).ok) return null;
+  const stand = s.getWorldPosition(new THREE.Vector3());
+  if (!YARD_NAV) return { seat: s, stand, via: null };
+  const cell = YARD_NAV.nearest(stand, false);
+  if (!cell || Math.hypot(cell.pos.x - stand.x, cell.pos.z - stand.z) * WORLD.metersPerUnit > SEAT_REACH_M) return null;
+  const from = p.wrap.position, to = cell.pos;
+  // (route, not routeFor: routeFor answers one walker per frame and null to the rest, which read as "can't get there"
+  //  for every seat after the first one tried)
+  if (!YARD_NAV.clear(from, to) && !YARD_NAV.route(from, to, undefined, p)?.length) return null;
+  const floor = YARD_NAV.surface?.(stand.x, stand.z); stand.y = floor ? floor.y : cell.pos.y;
+  const via = Math.hypot(to.x - stand.x, to.z - stand.z) < 0.12 ? null : to.clone();
+  if (via && !lastStepClear(p, via, stand, s)) return null;
+  return { seat: s, stand, via };
+}
+// The nearest seat she can take among these, by straight distance from `near`: tried nearest first, on until one is
+// free and reachable or every one within range has been tried. (11-16, GPT's review: not cut to the nearest six first.)
+function seatNear(p, near, list = realSeats(), within = SEAT_NEAR_M) {
+  const m = WORLD.metersPerUnit, at = near || p.wrap.position;
+  const close = list.map(s => ({ s, d: s.getWorldPosition(new THREE.Vector3()).distanceTo(at) * m }))
+    .filter(c => c.d <= within).sort((a, b) => a.d - b.d);
+  for (const { s } of close) { const way = seatWay(p, s); if (way) return way; }
+  return null;
+}
+// (for yard_commands: the seat near a named place, or the named piece's own seats -- null: none free there)
+function seatAt(p, place) {
+  if (place.thing?.seats?.length) return seatNear(p, place.at, place.thing.seats, Infinity);
+  return seatNear(p, place.who ? place.who.wrap.position : place.at, realSeats(), 3);
+}
+// The floor where she stands, as a seat that is not there: nothing drawn, nothing to walk round, nobody else's.
+function floorSeat(p) {
+  const g = new THREE.Object3D(); g.position.copy(p.wrap.position); g.rotation.y = p.wrap.rotation.y;
+  g.userData.sit = new THREE.Vector3(); g.userData.boxes = []; g.userData.surfaceHeight = 0; g.userData.floor = true; g.updateMatrixWorld(true);
+  return g;
+}
+function startSit(p, name, t) {
+  if (MOTIONS[name]?.lie && WORLD_BUILT?.props) { p.sitPlan = null; return startMemberLie(p, name, t, WORLD_BUILT, YARD_NAV, text => input.say(text)); }
+  const plan = p.sitPlan; p.sitPlan = null;
+  const way = (plan && seatWay(p, plan.seat)) || (plan ? null : seatNear(p));
+  if (plan && !way) return false;
+  if (p.nav?.seat?.userData.by === p) p.nav.seat.userData.by = null;
+  if (!way) {
+    const g = floorSeat(p), yaw = p.wrap.rotation.y, act = '坐垫正坐';
+    p.chair = g;
+    p.nav = { phase: 'sit', act, pos: p.wrap.position.clone(), yaw, stand: p.wrap.position.clone(), face: yaw, a2: yaw - 1.5 * Math.PI, t0: t,
+      note: '附近没有空着的座位，就地跪坐了。' };
+    play(p.rig, act, MOTIONS, t);
+    return true;
+  }
+  const s = way.seat, face = seatYaw(s), label = seatItem(s)?.label;
+  // (the seat's own way of sitting -- a cushion's kneeling -- unless she asked to read sitting or to lie down)
+  const own = s.userData.motion || p.seatMotions?.[s.userData.kind];
+  const act = MOTIONS[name]?.book || !own ? (MOTIONS[name]?.sofa ? '坐下' : name) : own;
+  s.userData.by = p; p.chair = s;
+  p.nav = { phase: 'walk', act, pos: p.wrap.position.clone(), yaw: p.wrap.rotation.y, stand: way.stand, via: way.via, face, a2: face - 1.5 * Math.PI,
+    seat: s, t0: t, note: label ? `坐在了${label}上。` : '',
+    // (checked again on reaching the cell: someone may have stepped in since -- yard_sim waits, then gives up)
+    lastStep: way.via ? (from) => lastStepClear(p, from || way.via, way.stand, s) : null };
+  return true;
+}
+window.__seatAt = seatAt; window.__seatWay = seatWay; window.__seatNear = seatNear;
+// ---- (11-05, the first smart objects agreed were chair, book, sofa, vase -- this is the sofa) a sofa for three, standing in
+// the yard, facing the middle. Each of its seats is a seat in its own right: it says where she stands to sit (just in front
+// of it), where her hips go, and what is solid -- the same things a chair says, so sitting on it is the same motion with
+// the same words (坐到: '椅子'). Asked to sit on the sofa she walks to the nearest free seat, turns her back to it and sits;
+// when she gets up she walks back to her place on the round. Two or three can sit side by side.
+// (round 4, user: "the sofa is too small -- the back, the cushions -- and they sit squashed". Sized now from their own
+//  bodies (hip height ~25, so ~50 tall): a seat 18 wide each, deep about a thigh's length, the seat ~12 high (her knee),
+//  thick seat cushions, a back up to the middle of her back with its own cushions, broad high arms. Measured in the
+//  sofa's frame from the line where she stands (z = 0) back: the seat's front edge, the back cushions' face, the frame.)
+// (round 4: the round they walk is wider -- 56, from 40 -- so the bigger sofa's ends stay inside it)
+// The lawn is empty; permanent house furniture belongs to yard_world.js.
+const YARD_ON = Q.get('yard') !== '0';
+const CIRCLE = 56;
+const SOFA = { x: -21, z: 2 };
+const SEATS = [];
+// (the yard round them: yard_world.js -- its walls, posts, the tree... go into FURN after these)
+const INPUT_FURN = FURN.slice(); // Page furniture only; the map's standAt owns its own obstacles.
+const WORLD_BUILT = YARD_ON ? await openYard(scene, FURN, INPUT_FURN) : null;
+// The empty stage shares the input's floor query, without generating voxels, baked light or routes.
+const WALK_WORLD = WORLD_BUILT || {
+  standAt: (x, z, r = 0) => Math.abs(x) + r <= 500 && Math.abs(z) + r <= 500
+    ? { ok: true, y: 0, on: 'stage' } : { ok: false, y: 0, why: 'edge' },
+};
+if (!YARD_ON) {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshStandardMaterial({ color: '#748679', roughness: 1 }));
+  floor.name = 'empty-stage'; floor.rotation.x = -Math.PI / 2; scene.add(floor);
+}
+// Rebuild from this load's completed map. No bridge/water rectangles from FURN belong in this graph.
+
+if (WORLD_BUILT) await WORLD_BUILT.props.ready;
+for (const p of actors) if (!p.vrm) WORLD_BUILT?.dynamicLights.addBody(p.mesh, [...new Set([p.mesh.material, p.bodyMaterial, p.furnitureMaterial].filter(Boolean))]);
+const YARD_NAV = WORLD_BUILT ? await makeRoamNav(WORLD, WORLD_BUILT, INPUT_FURN, { seed: WORLD_BUILT.navSeed, bakeSteps, actors, chairsBut: p => chairsBut(p), angLerp }) : null;
+// The first graph sees the loaded layout; later saves and resets announce yard-layout-changed.
+// Routes planned on the old graph are dropped so nobody walks into a moved chair.
+// Only the places a piece left or arrived at are redone.
+if (YARD_NAV) {
+  YARD_NAV.rebuild = rects => { YARD_NAV.invalidateSegments(); return WORLD_BUILT.rebuildNav(rects).then(state => YARD_NAV.restore(state)); };
+  const P = WORLD_BUILT.props, graphed = new Map(P.items.map(p => [p.id, p.bounds.slice()]));
+  const updateRoutes = () => {
+    const rects = [];
+    for (const p of P.items.filter(p => !p.noCollision)) {
+      const was = graphed.get(p.id);
+      if (was.some((v, i) => v !== p.bounds[i])) { rects.push(was, p.bounds.slice()); graphed.set(p.id, p.bounds.slice()); }
+    }
+    if (!rects.length) return;
+    for (const p of people) if (p.roam) p.roam.path = [];
+    YARD_NAV.ready = YARD_NAV.rebuild(rects).catch(e => console.error('路线更新失败：', e));
+  };
+  addEventListener('yard-layout-changed', updateRoutes);
+  addEventListener('yard-state-changed', updateRoutes);
+}
+// What each one perceives (yard_sense.js): the walls and trunks once, the movable furniture again after each saved
+// move, reset or load (yard-layout-changed) -- never from a move still being previewed. A piece's height is its
+// models' top above its own floor, in metres; books are skipped (they sit on the shelf or lie low).
+const YARD_SENSE = WORLD_BUILT ? createSense({ metersPerUnit: WORLD.metersPerUnit, occluders: worldOccluders(WORLD) }) : null;
+if (YARD_SENSE) {
+  const P = WORLD_BUILT.props, box = new THREE.Box3(), at = new THREE.Vector3();
+  const pieces = () => P.items.filter(p => !p.book && p.bounds && !(p.shape?.kind === 'pocket' && p.pocketAmount === 1)).map(p => {
+    p.object.updateWorldMatrix(true, true); box.makeEmpty();
+    p.object.traverse(o => { if (o.isMesh) box.expandByObject(o, false); });
+    return { id: p.id, rect: p.bounds.slice(), h: box.isEmpty() ? NaN : (box.max.y - p.object.getWorldPosition(at).y) * WORLD.metersPerUnit,
+      sight: !p.clearGlass, sound: p.fixtureKind === 'door' };
+  });
+  YARD_SENSE.pieces = pieces;
+  YARD_SENSE.setFurniture(pieces());
+  addEventListener('yard-layout-changed', () => YARD_SENSE.setFurniture(pieces()));
+  addEventListener('yard-state-changed', () => YARD_SENSE.setFurniture(pieces()));
+}
+window.__yardSense = YARD_SENSE;
+// ---- (11-08, user: "再加一个头部跟随") a member turns her head to you when you are near (LOOK_M) and she can see you --
+// in front of her, no wall between (yard_sense) -- within her neck (LOOK_SIDE either way, a little up or down), easing
+// there and back rather than snapping. Her motion poses the head first; this turns it on top, after the pose and before
+// the hair follows. Hand in hand or carried she looks at you too; other pairs keep their pose. Later, connected,
+// whether she looks is hers to decide.
+const LOOK_M = 3, LOOK_SIDE = 75 * Math.PI / 180, LOOK_UP = 0.5, LOOK_RATE = 2.5, LOOK_SPEED = 2.2;
+function lookAtUser(p, dt) {
+  const H = p.byName.Head; if (!H || !p.rig.rest.Head || p === avatar || !avatar) return;
+  const L = p.lookAt || (p.lookAt = { side: 0, up: 0, w: 0,
+    off: p.rig.rest.Head.mq.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.rig.facing.z < 0 ? 0 : Math.PI)) });
+  const eye = H.getWorldPosition(new THREE.Vector3()), target = avatar.byName.Head.getWorldPosition(new THREE.Vector3());
+  // (11-08, user: "抱起 牵手的时候没有脸部跟随": held by the hand or in your arms she knows where you are -- she looks at
+  //  you without first having to see you. Other pairs -- hugged from behind -- keep their own pose.)
+  const withMe = p.inter && p.inter.other === avatar && ['hand', 'carry'].includes(p.inter.kind);
+  const near = eye.distanceTo(target) * WORLD.metersPerUnit <= LOOK_M && (!p.inter || withMe);
+  const sees = near && (withMe || (YARD_SENSE ? YARD_SENSE.canSee({ pos: p.wrap.position, fwd: fwdOf(p) }, avatar.wrap.position) : fwdOf(p).dot(target.clone().sub(eye)) > 0));
+  let side = L.side, up = L.up;
+  if (sees) {
+    const lens = H.getWorldQuaternion(new THREE.Quaternion()).multiply(L.off);
+    const want = target.sub(eye).normalize().applyQuaternion(lens.invert());
+    side = THREE.MathUtils.clamp(Math.atan2(-want.x, -want.z), -LOOK_SIDE, LOOK_SIDE);
+    up = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(want.y, -1, 1)), -LOOK_UP, LOOK_UP);
+  }
+  const k = 1 - Math.exp(-dt * LOOK_RATE), cap = LOOK_SPEED * dt;
+  L.w += ((sees ? 1 : 0) - L.w) * k;
+  L.side += THREE.MathUtils.clamp((side - L.side) * k * 2, -cap, cap); L.up += THREE.MathUtils.clamp((up - L.up) * k * 2, -cap, cap);
+  if (L.w < 0.002) return;
+  const t = new THREE.Quaternion().setFromEuler(new THREE.Euler(L.up * L.w, L.side * L.w, 0, 'YXZ'));
+  H.quaternion.multiply(L.off.clone().multiply(t).multiply(L.off.clone().invert())); H.updateMatrixWorld(true);
+}
+if (YARD_NAV) people.forEach((p, i) => {
+  const a = i / people.length * Math.PI * 2, c = YARD_NAV.nearest(new THREE.Vector3(CIRCLE * Math.sin(a), 0, CIRCLE * Math.cos(a)), false);
+  if (c) p.wrap.position.copy(c.pos);
+  p.roam = { path: [], next: i };
+});
+function startSofa(p, name, t, forced) {
+  const w = p.wrap.position; let best = forced || null, bd = 1e9;
+  // (round 2: everyone asked at once, the seats went in the order of the page's list -- the ones furthest away crossed the
+  //  yard to the sofa, and those beside it went to chairs. Now, of those asked at the same moment, the nearest get the seats.)
+  const free = SEATS.filter(s => !s.userData.by).length, mid = new THREE.Vector3(SOFA.x, 0, SOFA.z);
+  const asking = people.filter(q => q !== p && !q.nav && !q.inter && q.pendingAct && MOTIONS[q.pendingAct] && MOTIONS[q.pendingAct].sofa);
+  if (!forced && asking.filter(q => q.wrap.position.distanceTo(mid) < w.distanceTo(mid)).length >= free) return false;
+  if (!forced) for (const s of SEATS) { if (s.userData.by) continue; const d = s.getWorldPosition(new THREE.Vector3()).distanceTo(w); if (d < bd) { bd = d; best = s; } }
+  if (!best) return false;
+  const R = Number(Q.get('circle') || CIRCLE); best.userData.by = p;
+  p.chair = best;
+  p.nav = { phase: 'walk', act: name, pos: w.clone(), yaw: p.wrap.rotation.y, stand: best.getWorldPosition(new THREE.Vector3()), face: best.userData.face,
+            a0: p.ang ?? 0, away: true, seat: best, t0: t };
+  p.nav.back = new THREE.Vector3(R * Math.sin(p.nav.a0), 0, R * Math.cos(p.nav.a0));
+  return true;
+}
+// ---- fetching a book, and putting it back: walk to its place (round the furniture), turn to it, reach and take it (or put
+// it down), then walk back to her place on the round -- or straight on to a chair, if she was asked to read sitting
+const FETCH_AT = 0.85;                    // (when in 拿书 / 放回书 her hand is at the book)
+function startFetch(p, kind, then, t) {
+  let B = null;
+  if (kind === 'take') { const w = p.wrap.position; let best = 1e9;
+    for (const X of BOOKS) { if (X.userData.by) continue; const d = X.userData.home.stand.distanceTo(w); if (d < best) { best = d; B = X; } }
+    if (!B) return false; B.userData.by = p; }
+  else { B = p.held; if (!B) return false; }
+  const R = Number(Q.get('circle') || CIRCLE);
+  p.nav = { kind: 'fetch', mode: kind, book: B, then, a0: p.ang ?? 0, phase: 'walk', pos: p.wrap.position.clone(), yaw: p.wrap.rotation.y,
+            stand: B.userData.home.stand.clone(), face: B.userData.home.face, t0: t };
+  p.handleSpot = () => handleSpot(p);
+  p.nav.back = new THREE.Vector3(R * Math.sin(p.nav.a0), 0, R * Math.cos(p.nav.a0));
+  return true;
+}
+// Simulation only: the same state and callbacks, without importing the page or renderer.
+const { chairFoot, chairsBut, wayTo, walkStep, holdsStill, laneWant, keepApart, navStep } = makeYardSim({
+  THREE, CHAIR, FURN, people, actors, YARD_NAV, WORLD_BUILT, MOTIONS, WALKBASE,
+  libSpeed, angLerp, releasePair, qt, smoothK, play, fetchStep,
+  yardCommands: { navStep: (p, t, dt) => yardCommands.navStep(p, t, dt) },
+  metersPerUnit: WORLD.metersPerUnit,
+  walkBlocked: (p, N, reason) => { yardCommands.walkFailed(p, N, reason); input.say(`${p.name || p.member}：${reason}`); },
+});
+function fetchStep(p, t, dt) {
+  const N = p.nav, B = N.book;
+  if (N.phase === 'walk') { if (walkStep(p, N, N.stand, dt)) { N.phase = 'turn'; N.t0 = t; N.yaw0 = N.yaw; } }
+  else if (N.phase === 'turn') { const k = smoothK((t - N.t0) / 0.9); N.yaw = angLerp(N.yaw0, N.face, k);
+    if (k >= 1) { N.phase = 'reach'; N.t0 = t; play(p.rig, N.mode === 'flower' ? (N.side === 'L' ? '插花左' : '插花') : N.mode === 'take' ? '拿书' : '放回书', MOTIONS, t); } }
+  else if (N.phase === 'reach' && N.mode === 'flower') {       // (the vase: a flower from the bucket at 0.85 s, into the vase at 2.05 s)
+    N.clock = t - N.t0;
+    if (!N.took && N.clock >= FETCH_AT) { N.took = true;
+      const F = makeFlower(FLOWER_COLORS[Math.floor(Math.random() * FLOWER_COLORS.length)]); F.position.copy(BUCKET_PICK).y -= 6; scene.add(F);
+      const c = flowerHandGoal(p, N.side); F.userData.goal = { par: p.byName[N.side === 'L' ? 'LeftHand' : 'RightHand'], pos: c.pos.clone(), quat: c.quat.clone() };
+      FLOWERS.push(F); N.flower = F; }
+    if (N.took && !N.put && N.clock >= 2.05) { N.put = true; const i = VASE.n++ % VASE.slots;
+      const old = FLOWERS.find(f => f.userData.slot === i); if (old) { old.parent && old.parent.remove(old); FLOWERS.splice(FLOWERS.indexOf(old), 1); }   // (full: the oldest goes)
+      const s = vaseSlot(i), F = N.flower; F.userData.slot = i; F.userData.goal = { par: scene, pos: s.pos, quat: s.quat }; }
+    if (!p.rig.layers.act) { N.spot.by = null; const then = N.then; N.then = undefined;
+      if (then && MOTIONS[then] && MOTIONS[then].chair) { p.ang = N.a0; p.nav = null; startSit(p, then, t); return navStep(p, t, dt); }
+      N.then2 = then; N.phase = 'walk2'; } }
+  else if (N.phase === 'reach') {
+    if (!N.swapped && t - N.t0 >= FETCH_AT) { N.swapped = true; const G = B.userData.goal, H = B.userData.home;
+      if (N.mode === 'take') { p.held = B; const c = carryGoal(p); G.par = p.byName.RightHand; G.pos.copy(c.pos); G.quat.copy(c.quat); G.open = 0; }
+      else { p.held = null; p.book = null; B.userData.by = null; G.par = scene; G.pos.copy(H.pos); G.quat.copy(H.quat); G.open = 0; } }
+    if (!p.rig.layers.act) {
+      const then = N.then; N.then = undefined;
+      if (then && MOTIONS[then] && MOTIONS[then].chair) { p.ang = N.a0; p.nav = null; startSit(p, then, t); return navStep(p, t, dt); }
+      N.then2 = then; N.phase = 'walk2'; } }
+  else if (N.phase === 'walk2') { if (walkStep(p, N, N.back, dt)) { N.phase = 'turn2'; N.t0 = t; N.yaw0 = N.yaw; } }
+  else if (N.phase === 'turn2') { const k = smoothK((t - N.t0) / 0.9), home = Math.PI + N.a0 + Math.PI / 2; N.yaw = angLerp(N.yaw0, home, k);
+    if (k >= 1) { p.ang = N.a0; p.nav = null; const then = N.then ?? N.then2; if (then) p.pendingAct = then; } }
+  if (p.nav === N) { p.wrap.position.copy(N.pos); p.wrap.rotation.y = N.yaw; }
+  return true;
+}
+function pose(p, t) {
+  let baseName = MOTIONS[LEGACY[ANIM] || ANIM] ? (LEGACY[ANIM] || ANIM) : '待机';
+  if (p.manual) baseName = p.manual.walking ? WALKBASE : '待机';
+  if (p.stay) baseName = '待机';   // (she went there herself, from home: she stays, not wandering on, till she goes elsewhere)
+  if (p.nav?.listening && p.nav.listening <= t) p.nav.listening = 0;
+  const navWalking = () => p.nav && !p.nav.listening && (p.nav.phase === 'walk' || p.nav.phase === 'walk2');
+  if (p.nav) baseName = navWalking() ? WALKBASE : '待机';                // (walking over to the chair, or the shelf; then standing)
+  const base = MOTIONS[baseName];
+  if (p.lastT !== undefined && t < p.lastT - 0.5) { p.rig.layers = { base: null, prev: null, act: null }; p.lastT = undefined; }   // (clock set back)
+  if (!p.rig.layers.base || p.rig.layers.base.name !== baseName) play(p.rig, baseName, MOTIONS, t);
+  // (two together: asked to start one, asked to let go, answering, the "no" played out)
+  if (p.askInter) { const A = p.askInter; p.askInter = null; p.pendingAct = undefined; startInter(A.kind, p, A.q, t); }
+  if (p.releaseAsk) { p.releaseAsk = false; releasePair(p, t); }
+  interStep(p, t);
+  // (she said yes while the one who asked stood waiting beside her: now they meet)
+  if (p.inter && p.inter.ai && p.inter.role === 'init' && p.inter.phase === 'asked' && p.inter.other.inter?.phase === 'wait') meet(p, t);
+  if (p.inter && p.inter.phase === 'refuse' && t > p.inter.endAt) p.inter = null;
+  if (p.pendingAct !== undefined && p.inter) {
+    const want = p.pendingAct, M = want && MOTIONS[want]; p.pendingAct = undefined; const I = p.inter, o = I.other;
+    if (M && M.sofa && I.phase === 'together' && I.kind === 'hand') {   // (hand in hand, to the sofa together: she who asked leads)
+      if (I.role === 'init' && !p.nav && !o.nav && !pairSofa(p, t)) releasePair(p, t);
+    } else if (!want && I.phase === 'together' && (p.nav || o.nav)) { // (sitting together, "stop": both get up and let go)
+      stop(p.rig, t); stopUp(p.rig, t); stopUp(o.rig, qt(o)); stop(o.rig, qt(o)); o.inter = null; p.inter = null;
+    } else {                                                          // (asked anything else, the two let go)
+      releasePair(p, t);
+      if (want === '下来' && I.role === 'recv') play(p.rig, want, MOTIONS, t);   // (she asked to get down: it is done)
+    }
+  }
+  if (p.pendingAct !== undefined) {
+    const want = p.pendingAct; p.pendingAct = undefined; const M = want && MOTIONS[want];
+    p.flowerWait = false;                                                         // (asked anything, she stops waiting her turn at the vase)
+    if (p.vrm && M && (M.fetch || M.chair)) {}
+    else if (M && M.fetch === 'flower' && !p.nav) { stop(p.rig, t); startFlower(p, t); }   // (the vase: a flower in it)
+    // (on her way to fetch a book or put it back: what she is asked meanwhile, she does once she is back -- stop: nothing)
+    else if (p.nav && p.nav.kind === 'fetch') { p.nav.then = want || undefined; if (!want) p.nav.then2 = undefined; }
+    else if (M && M.fetch === 'take') { if (!p.held && !p.nav) startFetch(p, 'take', null, t); }
+    else if (M && M.fetch === 'put') { if (p.held && !p.nav) { stop(p.rig, t); startFetch(p, 'put', null, t); } }
+    else if (M && M.book && !p.held && !p.nav && startFetch(p, 'take', want, t)) {}     // (to read with no book: fetch one first)
+    else if (M && M.sofa && !p.vrm && !p.nav && startSofa(p, want, t)) {}             // (to the sofa: the nearest free seat -- none free: a chair, below)
+    // (the sofa full, she takes a chair -- with the chair's own way of sitting, not the sofa's: round 3, user: DeepSeek's
+    //  legs went through her skirt sitting on a chair with the sofa's legs-straight-ahead pose)
+    else if (want && MOTIONS[want] && MOTIONS[want].chair && !p.vrm && !p.nav) startSit(p, M.sofa ? '坐下' : want, t);   // (to sit: walk over first)
+    // (on her way to the sofa and asked something else: the seat is free again, she walks back first, then does it)
+    else if (p.nav && p.nav.away && (p.nav.phase === 'walk' || p.nav.phase === 'turn')) { const N = p.nav;
+      N.seat.userData.by = null; p.chair = null; N.kind = 'fetch'; N.phase = 'walk2'; N.then = want || undefined; }
+    else {
+      if (p.nav && ['walk', 'slide', 'turn'].includes(p.nav.phase)) {   // (changed her mind: the seat she was going to is free again)
+        if (p.nav.seat?.userData.by === p) p.nav.seat.userData.by = null;
+        if (p.chair === p.nav.seat) p.chair = null;
+        p.ang = Math.atan2(p.wrap.position.x, p.wrap.position.z); p.nav = null; }
+      if (want === '下来') {}                                                   // (not held: nothing to get down from)
+      else if (want) play(p.rig, want, MOTIONS, t); else { stop(p.rig, t); stopUp(p.rig, t); }   // (stop: the action and the hands both)
+    }
+  } else if (p.flowerWait && !p.nav) {                                           // (waiting her turn at the vase: a place free, she goes)
+    // (the nearest of those waiting goes first)
+    const free = FLOWER_STANDS.find(S => !S.by);
+    if (free) { const mine = p.wrap.position.distanceTo(free.pos);
+      if (!people.some(q => q !== p && q.flowerWait && !q.nav && q.wrap.position.distanceTo(free.pos) < mine)) startFlower(p, t); }
+  }
+  // walking bases: round a small circle at the speed the clip's feet go, facing the way she goes; other bases stand
+  const dt = p.lastT === undefined ? 0 : Math.max(0, Math.min(0.1, t - p.lastT)); p.lastT = t;
+  // (a whole-body action: she stops -- a library one over her whole body, or one that sits or lies down)
+  const act = p.rig.layers.act, still = act && ((act.m.kind === 'lib' && act.m.mask !== 'upper') || act.m.skirtFree || act.m.chair);
+  const held = p.inter && p.inter.stop;                                          // (asked, she stands where she is till it's settled)
+  const full = p.nav ? (navWalking() ? 1 : 0) : base.walk && !still && !held ? libSpeed(p.rig, base.clip, base.lib, base.rate) * ((base.style && base.style.步幅) || 1) : 0;   // (shorter steps, slower)
+  // (the pace of the round itself -- for her place on it, kept going while she is off doing something together)
+  const B0 = MOTIONS[LEGACY[ANIM] || ANIM] || MOTIONS['待机'], roundSpeed = B0.walk ? libSpeed(p.rig, B0.clip, B0.lib, B0.rate) * ((B0.style && B0.style.步幅) || 1) : 0;
+  // (the "shooting off" the user saw was not her pace: see motion.js, a captured walk drew her body ~17 units behind her.
+  //  The ramp tried here first did nothing for it and was taken out again -- user: "this speeding up isn't needed")
+  const speed = full;
+  // (a wide circle, the same for every walk -- a real walking speed on a tight one is a spin that flings her hair; and
+  //  a circle that changed size with the walk would make her jump when the walk changes)
+  //  -- so everyone walks one big circle together, spaced round it, like a little parade)
+  const R = Number(Q.get('circle') || CIRCLE), N = people.length, k = people.indexOf(p);
+  if (p.inter && p.inter.role === 'init') p.shadowAng = (p.shadowAng ?? p.ang ?? 0) + dt * roundSpeed / R;
+  const goNav = p.nav && p.nav.kind === 'go';
+  if (p.inter && p.inter.role === 'init' && !p.nav && ['lift', 'carry', 'down', 'spin'].includes(p.inter.phase)) { pairCtl(p, t); p.lane = 0; p.laneV = 0; }
+  else if (p.inter?.travel && p.inter.kind === 'hand' && p.inter.phase === 'together' && !p.nav) {
+    p.wrap.position.copy(p.manual.pos); p.wrap.rotation.y = p.manual.yaw;
+    const q = p.inter.other;
+    q.inter.place = followPlace(q, p, pairGround(p, p.manual.pos, p.manual.yaw), p.manual.yaw, dt);
+    q.manual.walking = p.manual.walking || q.inter.follow.stepping;
+  }
+  else if (p.inter && p.inter.role === 'init' && p.inter.phase === 'together' && !p.nav) {   // (hand in hand: at her side, the same way round, as she goes)
+    const q = p.inter.other; p.wrap.position.copy(sideSpot(p, q)); p.wrap.rotation.y = pairFace(p, q); p.lane = 0; p.laneV = 0;
+    if (p.manual && YARD_NAV) p.wrap.position.y = YARD_NAV.surface(p.wrap.position.x, p.wrap.position.z).y;
+  } else if (p.nav?.listening) {
+    p.wrap.position.copy(p.nav.pos); p.wrap.rotation.y = p.nav.yaw;
+  } else if (goNav) { goStep(p, t, dt, roundSpeed); if (p.nav) { p.lane = 0; p.laneV = 0; } }   // (back on the round: her lane is where she joined it)
+  else if (!navStep(p, t, dt)) {                                    // (unless she is on her way to a chair, or at one)
+    if (p.manual) { p.wrap.position.copy(p.manual.pos); p.wrap.rotation.y = p.manual.yaw; }
+    else if (YARD_NAV) { if (!held) YARD_NAV.roam(p, speed, dt); }
+    else {
+    // (catching up her place on the round, after letting go: 15% quicker till she's there)
+    let pace = speed;
+    if (p.catchAng !== undefined) { p.catchAng += dt * speed / R; const d = Math.atan2(Math.sin(p.catchAng - (p.ang ?? 0)), Math.cos(p.catchAng - (p.ang ?? 0)));
+      if (speed <= 0 || Math.abs(d) < 0.003) p.catchAng = undefined; else pace = speed * (d > 0 ? 1.15 : 0.87); }
+    p.ang = (p.ang ?? (k / N) * Math.PI * 2) + dt * pace / R;
+    // (her lane: eased toward where she must be to pass -- at most ~5 units a second sideways, so it's a step aside)
+    // (as a soft spring, so the step aside starts and ends gently; and never faster than ~5 a second)
+    const want = laneWant(p, R), w = 3, h = Math.min(dt, 0.05);
+    p.laneV = (p.laneV || 0) + ((want - (p.lane || 0)) * w * w - 2 * w * (p.laneV || 0)) * h; p.laneV = Math.max(-5, Math.min(5, p.laneV));
+    p.lane = (p.lane || 0) + p.laneV * h;
+    const Rl = R + p.lane;
+    p.wrap.position.set(Rl * Math.sin(p.ang), 0, Rl * Math.cos(p.ang));
+    p.wrap.rotation.y = Math.PI + p.ang + Math.PI / 2;
+    }
+  } else { p.lane = 0; p.laneV = 0; }
+  // (lifted, carried, spun: where the one holding her puts her)
+  if (p.inter && p.inter.role === 'recv' && p.inter.place) { p.wrap.position.copy(p.inter.place.pos); p.wrap.rotation.y = p.inter.place.yaw; p.lane = 0; p.laneV = 0; }
+  // (carried in someone's arms -- off the floor: her cloth hangs toward the ground; eased in and out with the lifting)
+  { const want = p.inter && p.inter.role === 'recv' && p.inter.kind === 'carry' && p.inter.place ? 1 : 0;
+    p.aloft = (p.aloft || 0) + (want - (p.aloft || 0)) * Math.min(1, dt * 3); }
+  keepApart(p, dt);
+  const words = update(p.rig, t, MOTIONS) || {}; p.words = words;
+  if (!p.vrm) bookFor(p, dt, t);
+  { const A = p.rig.layers.act; p.clothFree = A && A.m.skirtFree ? Math.max(0, Math.min(1, A.w ?? 0)) : 0; }
+  // Tail contacts need this step's location, before poseTail runs (also during catch-up).
+  p.furnitureBoxes = p === avatar ? [] : nearbyFurniture(p, softBoxes, WORLD.metersPerUnit);
+  const amp = speed > 6 ? 1.5 : speed > 0 ? 1 : 0;
+  poseTail(p, dt, t, amp, words);
+  const fold = (words.翅膀后收 || 0) * D;
+  p.wAmp = p.wAmp === undefined ? amp : p.wAmp + (amp - p.wAmp) * Math.min(1, dt * 2);       // (the same for the wings)
+  p.phW = (p.phW ?? t * (2.5 + p.wAmp)) + dt * (2.5 + p.wAmp);
+  // (flapping from where she was made, outward only -- never in toward her back; 翅膀后收 still folds them as written)
+  //  (and whatever a motion writes, a wing never turns in past where she was made by more than ~3 degrees -- 伸懒腰's
+  //  "翅膀后收 -30" turned them into her back)
+  //  (round 2, user: walking they still went in -- a 33-degree beat was too much: now about 7 degrees standing, 13 walking)
+  //  (round 3, user: "swing them further back" -- outward is back, away from her: about 13 degrees standing, 26 walking)
+  if (!p.rig.seizaActive) for (const wg of p.wings) { const flap = (0.22 + 0.23 * p.wAmp) * (0.5 + 0.5 * Math.sin(p.phW)), o = wg.out ?? wg.s;
+    let ang = o * flap + wg.s * fold; if (ang * o < -0.05) ang = -0.05 * o;
+    tmpE.set(0, ang, 0, 'ZYX'); tmpQ.setFromEuler(tmpE); wg.b.quaternion.copy(wg.q).multiply(tmpQ); }
+  faceBlocks(p, dt, t);
+}
+// Furniture transforms are static between committed layout changes.
+let softBoxes = [], softDisplayFrame = 0;
+function refreshSoftFurniture() {
+  softBoxes = softFurnitureBoxes(WORLD_BUILT?.props?.items || [], WORLD.metersPerUnit);
+  for (const p of actors) p.softSides?.clear();
+}
+addEventListener('yard-layout-changed', refreshSoftFurniture);
+// ---- an imported (VRM) body: its face (blinking now and then; the motion's 表情) and its own springs, after the motion
+const FACES = { smile: 'happy', surprised: 'surprised', sleepy: 'relaxed', pout: 'angry', sad: 'sad' };
+function face(p, dt, t) {
+  if (!p.vrm) return;
+  const em = p.vrm.expressionManager;
+  if (em) {
+    if (t > p.blinkAt + 0.16 || t < p.blinkAt - 30) p.blinkAt = t + 2 + Math.random() * 4;     // (the next blink, 2-6 s on)
+    const k = (t - p.blinkAt) / 0.16, blink = k > 0 && k < 1 ? Math.sin(k * Math.PI) : 0;
+    const want = FACES[p.forceExpr || (p.words || {}).表情] || null;
+    p.faceW = p.faceW || {};
+    for (const name of new Set(Object.values(FACES))) { const target = name === want ? 1 : 0, cur = p.faceW[name] || 0;
+      p.faceW[name] = cur + (target - cur) * Math.min(1, dt * 8); em.setValue(name, p.faceW[name]); }
+    em.setValue('blink', want === 'happy' ? 0 : blink);
+  }
+  p.vrm.update(dt);
+}
+// ---- (11-05, user: "start the expression system") faces on our block bodies. The shared base already has eyes, eyelashes
+// and brows that can move; bb_face.py adds a set of mouths (bigger and darker than the base's faint line) and a blush.
+// An expression is a few numbers: how open the eyes are, the brows (raised / inner ends up), which mouth, how much blush.
+// A motion names one with 表情; with nothing named she is calm. Changes ease over ~0.25 s; she blinks every 2-6 s.
+// (Members can add their own expressions the same way: a name and these numbers.)
+const EXPR = {
+  calm:      { eyes: 1.0,  brow: [0, 0],       mouth: 'Calm',  blush: 0 },
+  smile:     { eyes: 0.6,  brow: [0.15, 0.1],  mouth: 'Smile', blush: 0.35 },
+  // (user: "no need for the eyes to stay shut the whole time when she's happy" -- they shut for a moment as the laugh
+  //  comes, then open to a smiling squint)
+  laugh:     { eyes: 0.55, first: [0.1, 0.8], brow: [0.25, 0.15], mouth: 'Open',  blush: 0.6 },
+  surprised: { eyes: 1.2,  brow: [0.7, 0],     mouth: 'O',     blush: 0 },
+  sleepy:    { eyes: 0.35, brow: [-0.1, 0.25], mouth: 'Calm',  blush: 0 },
+  sad:       { eyes: 0.8,  brow: [0.1, 0.8],   mouth: 'Sad',   blush: 0 },
+  pout:      { eyes: 0.85, brow: [-0.25, -0.6], mouth: 'Pout', blush: 0.35 },
+  shy:       { eyes: 0.7,  brow: [0.05, 0.45], mouth: 'Smile', blush: 1 },
+};
+const EXPR_CN = { calm: '平静', smile: '微笑', laugh: '开心', surprised: '吃惊', sleepy: '困', sad: '难过', pout: '生气', shy: '害羞' };
+const fq1 = new THREE.Quaternion(), fv1 = new THREE.Vector3();
+function faceRig(p) {
+  if (p.faceRig !== undefined) return p.faceRig;
+  const B = p.byName, rest = (b) => b && { b, p: b.position.clone(), q: b.quaternion.clone(), s: b.scale.clone() };
+  if (!B.LeftEyelidBase || !B.Leswi_Mouth) return (p.faceRig = null);         // (a body without the face parts: as it was)
+  // each eye: its blocks' height (model units), so it can close downward onto its lower edge
+  const span = (b) => { let lo = 1e9, hi = -1e9; b.traverse(o => { for (const e of (o.userData.own || [])) { lo = Math.min(lo, e.from[1], e.to[1]); hi = Math.max(hi, e.from[1], e.to[1]); } }); return [lo, hi]; };
+  const eye = (side) => { const lid = B[side + 'Eyelid']; const [lo, hi] = span(lid);
+    return { lid: rest(lid), lo, hi, lo2: lid.userData.origin[1] }; };   // (lo2: where the eye's own pivot is)
+  const mouths = {}; for (const n in B) { const mm = /^Leswi_Mouth_(\w+)$/.exec(n); if (mm) mouths[mm[1]] = rest(B[n]); }
+  return (p.faceRig = { eyes: [eye('Left'), eye('Right')], brows: [['Left', 1], ['Right', -1]].map(([s, k]) => ({ r: rest(B[s + 'Eyebrow']), k })),
+    mouths, blush: rest(B.Leswi_Blush), cur: { ...EXPR.calm, brow: [0, 0] }, mouth: 'Calm', blinkAt: 2 + Math.random() * 3 });
+}
+function faceBlocks(p, dt, t) {
+  const F = faceRig(p); if (!F) return;
+  const ef = p.exprFor && t < p.exprFor.until ? p.exprFor.e : null;          // (a face for a moment -- answered, turned down)
+  const want = EXPR[p.forceExpr || ef || (p.words || {}).表情] || EXPR.calm, c = F.cur, k = Math.min(1, dt * 9);
+  if (want !== F.was) { F.was = want; F.since = t; }                         // (when this expression began)
+  const eyesWant = want.first && t - F.since < want.first[1] ? want.first[0] : want.eyes;   // (a first moment, then the rest)
+  c.eyes += (eyesWant - c.eyes) * k; c.blush += (want.blush - c.blush) * k;
+  c.brow = [c.brow[0] + (want.brow[0] - c.brow[0]) * k, c.brow[1] + (want.brow[1] - c.brow[1]) * k];
+  if (want.mouth !== F.mouth && (F.swap = (F.swap || 0) + dt) > 0.08) { F.mouth = want.mouth; F.swap = 0; }   // (a new mouth a moment in)
+  // blinking (not while the eyes are already shut for a laugh)
+  if (t > F.blinkAt + 0.16 || t < F.blinkAt - 30) F.blinkAt = t + 2 + Math.random() * 4;
+  const bk = (t - F.blinkAt) / 0.16, blink = bk > 0 && bk < 1 ? Math.sin(bk * Math.PI) : 0;
+  const open = Math.max(0.06, c.eyes * (1 - blink));
+  for (const E of F.eyes) {
+    // (the whole eye -- lashes, white, iris -- folds onto a line a third of the way up: shut, it is a dark lash line)
+    const s = Math.min(1.25, open), yc = E.lo + (E.hi - E.lo) * 0.32;
+    E.lid.b.scale.set(E.lid.s.x, E.lid.s.y * s, E.lid.s.z);
+    E.lid.b.position.copy(E.lid.p); E.lid.b.position.y += (yc - E.lo2) * (1 - s);
+  }
+  for (const Bw of F.brows) {
+    const r = Bw.r; r.b.position.copy(r.p); r.b.position.y += c.brow[0] * 0.35;
+    r.b.quaternion.copy(r.q).multiply(fq1.setFromAxisAngle(fv1.set(0, 0, 1), Bw.k * c.brow[1] * 16 * D));
+  }
+  for (const n in F.mouths) { const M = F.mouths[n], on = n === F.mouth ? 1 : 0.0001; M.b.scale.set(on, on, on); }
+  if (F.blush) { const v = c.blush < 0.02 ? 0.0001 : c.blush; F.blush.b.scale.set(1, v, 1); }
+}
+// ---- view
+const { renderer, camera, controls } = makeView(scene);
+if (!YARD_ON) for (const light of scene.children.filter(o => o.isHemisphereLight)) scene.remove(light);
+// ?testchair=1: one loose chair on the lawn, kept for the input checks; the house's movable furniture brings the real seats.
+const TEST_SEATS = [];
+if (YARD_NAV && Q.get('testchair') === '1') { const c = YARD_NAV.nearest(new THREE.Vector3(0, 0, 60), false);
+  if (c) { const ch = makeChair(); ch.position.copy(c.pos); ch.rotation.y = Math.PI; scene.add(ch); ch.updateMatrixWorld(true); chairFoot(ch); TEST_SEATS.push(ch); } }
+// Input only needs these roots for picking; map voxels never enter the raycast.
+const input = makeYardInput({ children: people.map(p => p.wrap) }, camera, controls, renderer.domElement, {
+  W: WORLD, built: WALK_WORLD, nav: YARD_NAV, people, avatar, books: BOOKS, seats: () => SEATS.concat(TEST_SEATS, WORLD_BUILT ? WORLD_BUILT.seats : []), lies: () => WORLD_BUILT ? WORLD_BUILT.lies : [], vase: VASE_OBJ,
+  FURN, furniture: INPUT_FURN, play, stop, stopUp, MOTIONS, GROUPS, qt, startSofa, startFetch, startFlower, startInter, releasePair, pairGround,
+});   // (view and input wiring only; world and motions keep their existing owners)
+renderer.localClippingEnabled = true;   // (the own lens leaves out what of the own body is right at the eye)
+// Words and each member's perception go to Home.happened: given to whoever perceived them, and the one spoken to is woken.
+// Leswi's address for path, with the home's token; null on a page opened on its own (no token: nothing to tell or take).
+function leswiUrl(path) {
+  let token = new URL(location.href).searchParams.get('t');   // (as yard_props: the home's iframe carries no query, its parent does)
+  if (!token && window.parent !== window) { try { if (window.parent.location.origin === location.origin) token = new URL(window.parent.location.href).searchParams.get('t'); } catch {} }
+  if (!token) return null;
+  const url = new URL(path, location.href); url.searchParams.set('t', token); return url;
+}
+async function tellLeswi(event) {
+  const at = event.place || [input.position.x, input.position.z];
+  const listeners = people.filter(p => p.member).map(p => ({ id: p.member, pos: p.wrap.position, fwd: fwdOf(p) }));
+  // (a touch is felt by her and silent; so is a look)
+  const quiet = ['touched', 'released', 'stared', 'approached'].includes(event.kind);
+  // (an invitation reaches whom the user ticked, wherever they are: homegather)
+  const perceived = event.kind === 'invite' ? null : event.kind === 'weather' ? { views: Object.fromEntries(people.filter(p => p.member && p.wrap.visible)
+    .map(p => [p.member, { saw: true, who: 'world' }])) } : YARD_SENSE?.perceive({ kind: event.kind, actor: 'user', target: event.target || undefined, at,
+    touch: ['touched', 'released'].includes(event.kind), ...(quiet ? { sound: false } : {}) },
+    [{ id: 'user', pos: at, fwd: fwdOf(avatar) }, ...listeners]);
+  event = { ...event, place: at, perceivers: perceived?.views || {} };
+  const url = leswiUrl('/api/yard/happened');
+  if (!url) return false;
+  try { return (await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })).ok; }
+  catch { return false; }
+}
+addEventListener('yard:say', (ev) => {
+  const { to, text } = ev.detail || {}, target = people.find(p => p.member && p.member === to?.member)?.member || '';
+  const here = input.position;
+  // In Leswi's home the one spoken to answers for herself (woken by it, yard_said); no stand-in reply over her head.
+  // detail.sent: whether Leswi took the words (not whether she has answered), so a box that failed keeps them.
+  const sent = tellLeswi({ kind: target ? 'addressed' : 'say', target, text, place: here ? [here.x, here.z] : null });
+  if (leswiUrl('/')) { ev.preventDefault(); if (ev.detail) ev.detail.sent = sent; }
+});
+addEventListener('yard:knock', ev => {
+  const room = WORLD_BUILT?.props.snapshot().rooms.find(r => r.id === ev.detail.room);
+  if (!room) return;
+  tellLeswi({ kind: 'knock', target: room.owner, place: ev.detail.place });
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  const audio = new Audio();
+  for (let i = 0; i < 3; i++) {
+    const source = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + i * 0.18;
+    source.type = 'triangle'; source.frequency.setValueAtTime(180, t); source.frequency.exponentialRampToValueAtTime(75, t + 0.08);
+    gain.gain.setValueAtTime(0.16, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    source.connect(gain).connect(audio.destination); source.start(t); source.stop(t + 0.1);
+  }
+  setTimeout(() => audio.close(), 800);
+});
+// (11-14, user) What one does to her, sent as it happens (never each frame); Leswi wakes her once for it and lets what
+// follows wait for that round (homenet.user_did): a touch after a stare joins the stare's line ("看了一会儿，又摸了摸头").
+for (const kind of ['touched', 'released', 'approached']) addEventListener('yard:' + kind, ev => {
+  const { member, what } = ev.detail || {};
+  const p = people.find(q => q.member && q.member === member);
+  if (!p) return;
+  // (at her desk, working: only what the body does by itself -- a start -- and Leswi keeps it till her work is over)
+  if (kind === 'touched' && p.atDesk) p.exprFor = { e: 'surprised', until: qt(p) + 1.2 };
+  tellLeswi({ kind, target: member, ...(what ? { what } : {}) });
+});
+// Looked at (user 11-14): within 3 m, the user's own eyes on her (first person), nothing between, for more than 5 s
+// (yard_sense watch, the yard's clock), told the moment it passes 5 s; what is opened after that does not take it back.
+// While a menu, the input box or anything else is open nothing counts. One long look is one stare: looking on does not
+// tell it again. (Codex's review 11-14: holding it 5 s more to see if a touch followed made it ~10 s, and a menu lost it.)
+const connectedYard = !!leswiUrl('/');
+function stareStep(now) {
+  if (!YARD_SENSE || !connectedYard) return;
+  if (!input.active || input.layer !== 'none' || !!avatar.inter) { YARD_SENSE.reset(); return; }
+  const look = camera.getWorldDirection(new THREE.Vector3());
+  const user = { id: 'user', pos: avatar.wrap.position, fwd: fwdOf(avatar), look: { x: look.x, z: look.z } };
+  const them = people.filter(p => p.member && p.wrap.visible).map(p => ({ id: p.member, pos: p.wrap.position }));
+  for (const e of YARD_SENSE.watch([user, ...them], now))
+    if (e.truth.actor === 'user') tellLeswi({ kind: 'stared', target: e.truth.target });
+}
+window.__yardHappened = { tell: tellLeswi, stareStep };
+// (11-10, Codex's review: closed while sitting, lying or reading, she was opened again standing) The home opened again:
+// she is as she was where she was -- already sat or lain down, the motion at its end, no fade -- not walked to a seat
+// or sent for a book again. (11-16, user) Sitting, she is on the real seat she was on: a free one whose standing point
+// is where she is. None there -- a save from when a chair was made for her on the lawn -- no chair is made again: she
+// stands. Kneeling on the floor, she is on the floor again where she is. Lain down, she is on the same bed, from the same
+// side, already lain down (yard_bed lieSideAt, by the bed's name when the save has it); not found or taken, she stands.
+function settle(p, act, up, was, bedName = '') {
+  if (p.vrm || p.nav || p.inter) return false;
+  const t = qt(p), L = p.rig.layers;
+  const done = (l) => { if (l) { l.t0 = l.start = t - (l.m.len ?? 0) - 1; l.w0 = 1; } };
+  const M = act && MOTIONS[act];
+  if (M && M.chair) {
+    // (where she was saved: a seat's standing point may be off the walking cells, where place() did not put her)
+    const pos = p.wrap.position, at = was || pos;
+    const near = (s) => !s.userData.by && Math.hypot(s.getWorldPosition(new THREE.Vector3()).x - at.x, s.getWorldPosition(new THREE.Vector3()).z - at.z) * WORLD.metersPerUnit < 0.3;
+    const seat = !M.lie && realSeats().find(near), floor = !seat && M.seiza;
+    const bed = M.lie && WORLD_BUILT && lieSideAt(WORLD_BUILT, p, at, WORLD.metersPerUnit, bedName);
+    if (bed) {
+      // (at the end of the bed's own turn: navStep starts the lying and its flat-bed pose as it always does, then the
+      //  motion is put at its end -- her yaw follows to the pillow by itself)
+      const { node, s, stand, face, lieFace } = bed;
+      node.userData.by = s.userData.by = p; p.chair = s; p.bed = node; p.wrap.position.copy(stand); p.wrap.rotation.y = face;
+      p.nav = { phase: 'turn', act, pos: stand.clone(), yaw: face, yaw0: face, stand, face, lie: node, seat: s, lieFace, a2: face - 1.5 * Math.PI, t0: t - 2 };
+      navStep(p, t, 0); done(L.act);
+    } else if (seat || floor) {
+      const name = M.sofa ? '坐下' : act, s = seat || floorSeat(p), face = seat ? seatYaw(seat) : p.wrap.rotation.y;
+      if (seat) { const at = seat.getWorldPosition(new THREE.Vector3()), f = YARD_NAV?.surface?.(at.x, at.z);
+        p.wrap.position.set(at.x, f ? f.y : pos.y, at.z); seat.userData.by = p; }
+      p.chair = s; p.wrap.rotation.y = face;
+      p.nav = { phase: 'sit', act: name, pos: p.wrap.position.clone(), yaw: face, stand: p.wrap.position.clone(), face, a2: face - 1.5 * Math.PI, t0: t,
+        ...(seat ? { seat } : {}) };
+      play(p.rig, name, MOTIONS, t); done(L.act);
+    }
+  } else if (M) { play(p.rig, act, MOTIONS, t); done(L.act); }
+  if (up && MOTIONS[up]) { play(p.rig, up, MOTIONS, t); done(L.up); }
+  L.from = null;
+  return true;
+}
+// (11-15, user) Called by the work group: she is on her seat at once, already sat (no walk, no sitting down to watch --
+// "一闪而过"). Whoever still holds her lets go here (yard_commands asked first, and waited for a setting-down to end).
+// seat: a chair's or a desk's seat in her room (yard_commands deskSeat); none: she stands in the middle of her room (at).
+function toDesk(p, seat, at) {
+  const t = qt(p), L = p.rig.layers;
+  if (p.inter) { const o = p.inter.other; p.inter = null; stopUp(p.rig, t);
+    if (o && o.inter && o.inter.other === p) { o.inter = null; stopUp(o.rig, qt(o)); stop(o.rig, qt(o)); if (o !== avatar && o.nav && o.nav.kind !== 'cmd') o.nav = null; } }
+  if (p.nav?.seat && p.nav.seat !== seat && p.nav.seat.userData.by === p) p.nav.seat.userData.by = null;
+  p.chair = null; p.nav = null; p.pendingAct = undefined; p.flowerWait = false; stop(p.rig, t); stopUp(p.rig, t);
+  if (p.roam) p.roam.path = [];
+  p.stay = true;
+  const there = seat ? seat.getWorldPosition(new THREE.Vector3()) : at;
+  const floor = YARD_NAV?.surface?.(there.x, there.z);
+  p.wrap.position.set(there.x, floor ? floor.y : p.wrap.position.y, there.z);
+  if (!seat || p.vrm) return;
+  const face = seat.userData.face ?? new THREE.Euler().setFromQuaternion(seat.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+  p.wrap.rotation.y = face;
+  seat.userData.by = p; p.chair = seat; p.deskSeat = seat;
+  const pos = p.wrap.position.clone(), a2 = p.ang ?? Math.atan2(pos.x, pos.z);
+  p.nav = { phase: 'sit', act: '坐下', pos, yaw: face, stand: pos.clone(), face, a2, t0: t, desk: seat };
+  play(p.rig, '坐下', MOTIONS, t);
+  if (L.act) { L.act.t0 = L.act.start = t - (L.act.m.len ?? 0) - 1; L.act.w0 = 1; }   // (already sat, as settle does)
+  L.from = null;
+}
+window.__toDesk = toDesk;   // (for the page checks: yard_commands.test.js)
+// (11-16, user) Her desk's screen lights up as her work begins and goes dark when it is over (yard_commands deskList).
+// A lit pane over the screen's face: the spec's screen rectangle (furniture_spec computer, 屏幕正面), laid a few mm in
+// front of the face the style actually drew there, a child of the desk so it moves with it. No light of its own.
+const SCREEN_FACE = FURNITURE_SPEC.computer.surfaces.find(s => s.axis === 2);
+const SCREEN_LIT = new THREE.MeshBasicMaterial({ color: '#dfe9f3', toneMapped: false });
+function deskScreen(item, on) {
+  const I = item?.desk?.screen, o = item?.object;
+  if (!I || !o) return;
+  if (!item.screenPane && on) {
+    const [x0, y0, x1, y1] = SCREEN_FACE.span, m = WORLD.metersPerUnit, inset = 0.02;
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry((x1 - x0 - 2 * inset) / m, (y1 - y0 - 2 * inset) / m), SCREEN_LIT);
+    pane.name = 'desk-screen'; pane.raycast = () => {};
+    const n = new THREE.Vector3(...I.normal).normalize(), at = new THREE.Vector3(...I.position);
+    // (the drawn face: a ray from 25 cm in front, back along the normal, onto the desk's own cells)
+    o.updateMatrixWorld(true);
+    const from = o.localToWorld(at.clone().addScaledVector(n, 0.25 / m)), dir = n.clone().transformDirection(o.matrixWorld).negate();
+    const hit = new THREE.Raycaster(from, dir, 0, 0.5 / m).intersectObject(o, true)[0];
+    if (hit) at.copy(o.worldToLocal(hit.point.clone()));
+    pane.position.copy(at).addScaledVector(n, 0.004 / m);
+    pane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
+    o.add(pane); item.screenPane = pane;
+  }
+  if (item.screenPane) item.screenPane.visible = on;
+}
+window.__deskScreen = deskScreen;
+// What the members choose at home (go somewhere, do a motion) done by their bodies here and reported back by number.
+const yardCommands = makeYardCommands({ THREE, people, avatar, motions: MOTIONS, nav: YARD_NAV, built: WORLD_BUILT, house: WORLD.house, metersPerUnit: WORLD.metersPerUnit,
+  bodyR: BODY_R, walkStep, angLerp, smoothK, qt, sense: YARD_SENSE, fwdOf, apiUrl: leswiUrl, stop, stopUp, settle, toDesk, deskScreen, seatAt,
+  hear: (member, text, expression) => input.receive({ member, expression }, text), startInter, releasePair,
+  told: (lines) => input.say(lines.join('；')) });   // (who answered the user's invitation, who came: homegather)
+window.__yardCommands = yardCommands;
+// The camera (yard_photo.js): 拍照, 3-2-1 told once to whoever hears it, the shutter, the still, hung on the common corner's
+// wall and saved in Leswi; the photos hung before are hung again as the home opens.
+const yardPhoto = WORLD_BUILT ? makeYardPhoto({ THREE, renderer, scene, camera, frames: photoFrames(WORLD), apiUrl: leswiUrl, tell: tellLeswi, say: input.say }) : null;
+if (yardPhoto) yardPhoto.restore();
+window.__yardPhoto = yardPhoto;
+input.photo = yardPhoto;   // (P takes it; Esc in its count calls it off)
+// F3: the test panel and the stall line (hidden unless asked for; ?ui=0 keeps them away for comparing pictures)
+if (Q.get('ui') === '1') document.body.classList.add('yard-debug');
+addEventListener('keydown', ev => {
+  if (ev.code !== 'F3' || ev.repeat || Q.get('ui') === '0') return;
+  ev.preventDefault(); document.body.classList.toggle('yard-debug');
+});
+// Capture the handler cost and the slowest full frame around each canvas click, rather than an FPS median.
+const clickFrames = []; let clickSample = null, previousFrame = performance.now();
+renderer.domElement.addEventListener('click', ev => {
+  if (ev.button !== 0) return;
+  clickSample = { at: performance.now(), handlerMs: 0, worstFrameMs: 0, frames: 0 };
+  clickFrames.push(clickSample); if (clickFrames.length > 100) clickFrames.shift();
+}, true);
+renderer.domElement.addEventListener('click', () => { if (clickSample) clickSample.handlerMs = performance.now() - clickSample.at; });
+const clickStat = document.createElement('div'); clickStat.id = 'yard-click-stat'; clickStat.style.cssText = 'position:fixed;bottom:8px;left:8px;color:white;background:#13231cdd;padding:4px 8px;font-size:12px;pointer-events:none';
+document.body.appendChild(clickStat);
+// (with the yard: the people lit to its evening, and the camera where the reference picture was taken from -- ?view=near for the old one)
+if (YARD_ON) { lightForWorld(scene);
+  if (Q.get('view') !== 'near') { const R = WORLD.refCam; camera.position.copy(R.pos); camera.fov = R.fov; camera.updateProjectionMatrix(); controls.target.copy(R.look); controls.update(); } }
+if (YARD_ON) {
+  const row = document.createElement('div'); row.className = 'grp'; row.id = 'yard-time';
+  row.innerHTML = '<span class="lab">时辰</span>' + Object.entries(WORLD_TIMES).map(([key, v]) =>
+    `<button data-time="${key}" aria-pressed="${key === 'dusk'}" class="${key === 'dusk' ? 'on' : ''}">${v.label}</button>`).join('')
+    + '<span role="status" style="font-size:12px"></span>';
+  document.getElementById('ui').appendChild(row);
+  const buttons = [...row.querySelectorAll('button')], status = row.querySelector('[role=status]');
+  let busy = false, preparing;
+  const samples = [], weatherAt = new Map();
+  function prepare() {
+    return preparing ||= (async () => {
+      const at = performance.now();
+      await WORLD_BUILT.prepareTimes(renderer, camera);
+      await WORLD_BUILT.warmTimes(renderer, camera);
+      return { ms: performance.now() - at };
+    })().catch(e => { preparing = null; throw e; });
+  }
+  async function setTime(time, manual = true) {
+    if (busy) return { ok: false, reason: '正在换时辰，请稍候' };
+    if (!Object.hasOwn(WORLD_TIMES, time)) return { ok: false, reason: '请选择正午、黄昏或夜' };
+    if (WORLD_BUILT.props.moving) { status.textContent = '请先完成家具摆放'; return { ok: false, reason: status.textContent }; }
+    busy = true; row.setAttribute('aria-busy', 'true'); buttons.forEach(b => b.disabled = true);
+    status.textContent = time === WORLD_BUILT.lighting.time ? '正在更新附近光影……' : `正在换到${WORLD_TIMES[time].label}，请稍候……`;
+    try {
+      await WORLD_BUILT.props.ready;
+      const before = WORLD_BUILT.lighting.time;
+      if (time !== before) await prepare();
+      const sample = { from: before, to: time, worstFrameMs: 0, frames: 0 }; let last = performance.now();
+      let result;
+      do { result = await WORLD_BUILT.relight(time); } while (WORLD_BUILT.lightingPending);
+      if (time !== before) {
+        const blend = WORLD_BUILT.blendTime(before, time), at = performance.now();
+        try {
+          await new Promise(resolve => {
+            let done = false, frameId;
+            const step = (now, drawn) => {
+              if (done) return;
+              if (drawn) { sample.worstFrameMs = Math.max(sample.worstFrameMs, now - last); last = now; sample.frames++; }
+              const u = Math.max(0, Math.min(1, (now - at) / 4000)); blend.step(u * u * (3 - 2 * u));
+              if (u >= 1) { done = true; clearInterval(timer); cancelAnimationFrame(frameId); resolve(); }
+              else if (drawn) frameId = requestAnimationFrame(now => step(now, true));
+            };
+            const timer = setInterval(() => step(performance.now(), false), 100);
+            frameId = requestAnimationFrame(now => step(now, true));
+          });
+        } finally { blend.finish(); }
+        do { result = await WORLD_BUILT.relight(time); } while (WORLD_BUILT.lightingPending);
+        for (let i = 0; i < 2 && !document.hidden; i++) await new Promise(resolve => requestAnimationFrame(now => {
+          sample.worstFrameMs = Math.max(sample.worstFrameMs, now - last); last = now; sample.frames++; resolve();
+        }));
+        samples.push(sample); if (samples.length > 20) samples.shift();
+        const what = time === 'night' ? 'nightfall' : before === 'night' ? 'daybreak' : null;
+        if (what && performance.now() - (weatherAt.get(what) ?? -Infinity) >= 60000) {
+          if (await tellLeswi({ kind: 'weather', who: 'world', what })) weatherAt.set(what, performance.now());
+        }
+      }
+      if (manual) clock.reset();
+      for (const b of buttons) { const on = b.dataset.time === time; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+      status.textContent = `${WORLD_TIMES[time].label} · 更新 ${(result.ms / 1000).toFixed(2)} 秒`;
+      return { ok: true, ...result };
+    } catch (e) { status.textContent = `换时辰未完成：${e.message}`; return { ok: false, reason: status.textContent }; }
+    finally { busy = false; row.setAttribute('aria-busy', 'false'); buttons.forEach(b => b.disabled = false); }
+  }
+  buttons.forEach(b => b.onclick = () => setTime(b.dataset.time));
+  const clock = makeDayClock({ current: () => WORLD_BUILT.lighting.time, change: time => setTime(time, false) });
+  setInterval(() => { clock.tick().catch(e => console.error('时辰推进失败：', e)); }, 1000);
+  addEventListener('yard-layout-changed', () => { if (!busy) setTime(WORLD_BUILT.lighting.time, false); });
+  addEventListener('yard-state-changed', () => { if (!busy && WORLD_BUILT.lightingPending) setTime(WORLD_BUILT.lighting.time, false); });
+  window.__yardTime = { set: setTime, prepare, clock, samples, get busy() { return busy; }, get current() { return WORLD_BUILT.lighting.time; } };
+  WORLD_BUILT.props.ready.then(() => setTime(WORLD_BUILT.lighting.time, false));
+}
+// Background music for the whole yard; ?bgm=0 leaves it out (for measuring runs).
+if (Q.get('bgm') !== '0') {
+  const bgm = makeBgm({ timeOf: () => WORLD_BUILT ? WORLD_BUILT.lighting.time : 'dusk' });
+  const row = document.createElement('div'); row.className = 'grp'; row.id = 'yard-bgm';
+  row.innerHTML = '<span class="lab">音乐</span><button data-k="on"></button><button data-k="next">换一段</button>'
+    + '<input type="range" min="0" max="0.5" step="0.01" aria-label="音乐音量" style="width:90px;vertical-align:middle">'
+    + '<span role="status" style="font-size:12px;margin-left:6px"></span>';
+  document.getElementById('ui').appendChild(row);
+  const onBtn = row.querySelector('[data-k=on]'), nextBtn = row.querySelector('[data-k=next]'), vol = row.querySelector('input'), status = row.querySelector('[role=status]');
+  vol.value = bgm.status.volume;
+  onBtn.onclick = () => bgm.setOn(!bgm.status.on); nextBtn.onclick = () => bgm.next();
+  vol.oninput = () => bgm.setVolume(vol.value);
+  const show = s => {
+    onBtn.textContent = s.on ? '开' : '关'; onBtn.classList.toggle('on', s.on); onBtn.setAttribute('aria-pressed', String(s.on)); nextBtn.disabled = !s.on;
+    status.textContent = !s.on ? '' : !s.started ? '点一下院子就会响' : s.playing ? `正在放：${s.playing.name}` : '安静一会儿';
+  };
+  bgm.onChange(show); setInterval(() => show(bgm.status), 1000);
+  window.__yardBgm = bgm;
+}
+// M: the time of day and the music, as a menu beside the middle of the screen (the panel's buttons are F3's now).
+input.menuKeys.KeyM = () => {
+  const items = [], T = window.__yardTime, M = window.__yardBgm;
+  if (T) for (const [key, v] of Object.entries(WORLD_TIMES)) items.push({ label: v.label + (key === T.current ? '（现在）' : ''),
+    run: async () => { input.say(`正在换到${v.label}……`); const r = await T.set(key); input.say(r.ok ? `现在是${v.label}` : r.reason); } });
+  if (M) {
+    items.push({ label: M.status.on ? '关掉音乐' : '打开音乐', run: () => M.setOn(!M.status.on) });
+    if (M.status.on) items.push({ label: '换一段音乐', run: () => M.next() },
+      { label: '音乐大声一点', run: () => M.setVolume(Math.min(0.5, Number(M.status.volume) + 0.05)) },
+      { label: '音乐小声一点', run: () => M.setVolume(Math.max(0, Number(M.status.volume) - 0.05)) });
+  }
+  return items;
+};
+// (for comparing with the picture: ?cam=x,y,z,lookx,looky,lookz,fov puts the camera anywhere, ?ui=0 hides the buttons)
+if (Q.get('cam')) { const c = Q.get('cam').split(',').map(Number); camera.position.set(c[0], c[1], c[2]); if (c[6]) camera.fov = c[6]; camera.updateProjectionMatrix(); controls.target.set(c[3], c[4], c[5]); controls.update(); }
+if (Q.get('ui') === '0') document.getElementById('ui').style.display = 'none';
+refreshSoftFurniture();
+for (const p of actors) {
+  pose(p, p.t0); p.wrap.updateMatrixWorld(true); springs(p, 1 / 60, true);
+  if (!p.vrm) measureSoftParts(p, { metersPerUnit: WORLD.metersPerUnit });
+  face(p, 1 / 60, p.t0);
+}
+// Compile both programs before the first usable frame; approaching furniture
+// switches a material, never compiles a shader in the walking frame.
+for (const p of actors) if (p.furnitureMaterial) p.mesh.material = p.furnitureMaterial;
+renderer.compile(scene, camera);
+for (const p of actors) if (p.bodyMaterial) p.mesh.material = p.bodyMaterial;
+renderer.compile(scene, camera);
+window.__pause = Q.get('pause') === '1'; if (Q.get('pause') === '1') for (const p of people) p.t0 = 0;
+let t = 0, frames = 0, sumMove = 0, sumDraw = 0, last = performance.now(), sumFrame = 0;
+const stat = document.getElementById('stat');
+// (11-10, user: minimized or covered, the home goes on; only closing it pauses.) Moving the bodies is apart from drawing
+// them: advance() moves everything on by the real time gone since it last ran, in steps of at most 1/60 s (so walls and
+// two people meeting are still checked step by step). Each frame calls it, and so does a timer whenever no frame has
+// come: a minimized window draws none (measured 11-10 in Leswi's window: 0 frames a second, a timer still 20 times;
+// covered, frames go on). Whoever calls it, time is gone through once. (Before, each frame was 1/60 s: on this 100 Hz
+// screen the home ran 1.7 times too fast, on a slow one too slow.)
+const STEP = 1 / 60, MOST_STEPS = 3, SLEPT_S = 5;
+let simAt = performance.now(), advanceMs = 0;   // (advanceMs: time spent moving since the last frame, for the stall readout)
+let frameEndedAt = simAt, frameRunning = false;
+function advance(display = true) {
+  const now = performance.now(), gone = (now - simAt) / 1000; simAt = now;
+  // (longer than SLEPT_S: the computer slept or the page was frozen -- not lived, and not played through fast either;
+  //  more than MOST_STEPS steps' worth at once, the rest is let go rather than running behind for ever)
+  if (gone <= 0 || gone > SLEPT_S) return;
+  const n = Math.min(MOST_STEPS, Math.ceil(gone / STEP - 1e-9)), dt = Math.min(gone / n, STEP);
+  for (let i = 0; i < n; i++) moveOn(dt, now, display && i === n - 1, dt * n);
+  advanceMs += performance.now() - now;
+}
+function moveOn(dt, now, display = true, displayDt = dt) {
+  t += dt;
+  input.step(dt);
+  if (display) WORLD_BUILT?.stepWind(now / 1000);
+  yardCommands.expire();   // (a command past its deadline takes back its pending motion before anyone is posed)
+  for (const p of actors) {
+    pose(p, t + p.t0); p.wrap.updateMatrixWorld(true);
+    if (p === avatar) input.turnHead(); else if (p.member) lookAtUser(p, dt);
+    springs(p, dt, false); liftCloth(p, dt); liftHair(p, dt);
+    if (display) { softStep(p, t + p.t0); gpuPush(p); face(p, displayDt, t + p.t0); }
+  }
+  booksStep(dt);
+  yardCommands.tick(); stareStep(t);
+}
+// A stall (a gap over 200 ms between frames, clicked or not) is kept with where its time went: the previous frame's
+// moving and drawing, the timer's advance() in between, or something else outside the frame (handlers, replies, GC).
+let lastMove = 0, lastDraw = 0; const stalls = []; window.__yardStalls = stalls;
+// Keep simulating when frames stop, whether the window is hidden or covered.
+setInterval(() => {
+  if (!window.__pause && !frameRunning && performance.now() - frameEndedAt > 100 && performance.now() - simAt > 100) advance(false);
+}, 100);
+renderer.setAnimationLoop(frame);
+function frame() {
+  frameRunning = true;
+  try {
+  softDisplayFrame++;
+  const frameNow = performance.now(), frameMs = frameNow - previousFrame; previousFrame = frameNow;
+  if (frameMs > 200 && !document.hidden) {
+    const s = { at: new Date().toLocaleTimeString(), gap: frameMs, move: lastMove, draw: lastDraw, timer: Math.max(0, advanceMs - lastMove) };
+    s.other = Math.max(0, frameMs - s.move - s.draw - s.timer);
+    stalls.push(s); if (stalls.length > 50) stalls.shift();
+  }
+  advanceMs = 0;
+  if (clickSample) {
+    clickSample.worstFrameMs = Math.max(clickSample.worstFrameMs, frameMs); clickSample.frames++;
+    if (frameNow - clickSample.at >= 250) clickSample = null;
+  }
+  const stall = stalls[stalls.length - 1], click = clickFrames[clickFrames.length - 1], f = v => v.toFixed(0);
+  if (document.body.classList.contains('yard-debug')) clickStat.textContent = (click ? `左键处理 ${click.handlerMs.toFixed(2)} ms · 点击后250ms最慢帧 ${f(click.worstFrameMs)} ms` : '')
+    + (stall ? `${click ? ' · ' : ''}最近一次卡顿 ${stall.at}：${f(stall.gap)} ms（动作 ${f(stall.move)}，画图 ${f(stall.draw)}，定时推进 ${f(stall.timer)}，其他 ${f(stall.other)}）· 共 ${stalls.length} 次` : '');
+  if (window.__pause) { renderer.render(scene, camera); simAt = performance.now(); return; }
+  const now = performance.now(); sumFrame += now - last; last = now;
+  const t0 = performance.now();
+  advance();
+  const t1 = performance.now();
+  input.afterPose(); if (controls.enabled) controls.update(); renderer.render(scene, camera);
+  const t2 = performance.now();
+  lastMove = t1 - t0; lastDraw = t2 - t1;
+  sumMove += t1 - t0; sumDraw += t2 - t1; frames++;
+  if (frames === 120) {
+    const i = renderer.info.render;
+    stat.textContent = `${people.length} 个人，共 ${softStats.totalBlocks} 块，${softStats.totalBones} 根骨头，其中 ${softStats.totalJoints} 根做弹性跟随\n每帧画 ${i.calls} 次，${i.triangles} 个三角形\n动作＋弹性跟随：每帧 ${(sumMove / frames).toFixed(2)} 毫秒\n提交画图命令：每帧 ${(sumDraw / frames).toFixed(2)} 毫秒\n实际帧间隔：${(sumFrame / frames).toFixed(1)} 毫秒`;
+    window.__result = { people: people.length, blocks: softStats.totalBlocks, bones: softStats.totalBones, joints: softStats.totalJoints, calls: i.calls, tris: i.triangles, move: sumMove / frames, draw: sumDraw / frames, frame: sumFrame / frames, anim: ANIM, phys: PHYS };
+    frames = 0; sumMove = 0; sumDraw = 0; sumFrame = 0;
+  }
+  } finally { frameRunning = false; frameEndedAt = performance.now(); }
+}
+// buttons: what she does underneath, and an action on top (for everyone on the page)
+{
+  const HIDE = new Set(['下来', '坐着', '起身', '落地','施法中', '放出法术', '收手', '牵手', '牵手左', '插花左', '拥抱', '亲吻', '后背抱', '被后背抱', '公主抱', '被公主抱', '抱腰转', '被抱转']);   // (the pair's own and the left-hand ones: started by the page)      // (parts of a chain, started by the others)
+  const bases = document.getElementById('bases'), acts = document.getElementById('acts');
+  // (user: "so many buttons, I can't tell what is from when") grouped, each with where it comes from on hover; the ones kept
+  // only for comparing are folded away
+  const btn = (attr, n) => MOTIONS[n] ? `<button ${attr}="${n}" title="${(NOTES[n] || '').replace(/"/g, '')}">${n}</button>` : '';
+  const row = (title, items, attr, folded) => folded
+    ? `<details class="grp"><summary>${title}</summary>${items.map(n => btn(attr, n)).join('')}</details>`
+    : `<div class="grp"><span class="lab">${title}</span>${items.map(n => btn(attr, n)).join('')}</div>`;
+  HIDE.add('摸头'); HIDE.add('摸脸');
+  const listed = new Set(Object.values(GROUPS).flat().flatMap(g => g[1]));
+  const extraB = Object.keys(MOTIONS).filter(n => MOTIONS[n].layer === 'base' && !listed.has(n));
+  const extraA = Object.keys(MOTIONS).filter(n => MOTIONS[n].layer !== 'base' && !listed.has(n) && !HIDE.has(n));
+  bases.innerHTML = '<b>底层（她平时在做什么）</b>' + GROUPS.底层.map(([t, it, f]) => row(t, it, 'data-a', f)).join('') + (extraB.length ? row('其他', extraB, 'data-a') : '');
+  acts.innerHTML = '<b>动作（叠在上面做）</b> <button data-act="" class="stop">停下动作</button>' + GROUPS.动作.map(([t, it, f]) => row(t, it, 'data-act', f)).join('')
+    + (extraA.length ? row('未分组', extraA, 'data-act') : '');
+  const cur = LEGACY[ANIM] || ANIM;
+  document.querySelectorAll('[data-a]').forEach(bt => { bt.classList.toggle('on', bt.dataset.a === cur);
+    bt.onclick = () => { ANIM = bt.dataset.a; document.querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x === bt)); }; });
+  document.querySelectorAll('[data-act]').forEach(bt => bt.onclick = () => { for (const p of people) p.pendingAct = bt.dataset.act; });
+  // (expressions, to try: each sets everyone's face; 跟着动作 lets the motion's own 表情 lead again)
+  const fc = document.getElementById('faces');
+  fc.innerHTML = '<div class="grp"><span class="lab">表情</span><button data-face="" class="on">跟着动作</button>'
+    + Object.keys(EXPR).map(n => `<button data-face="${n}">${EXPR_CN[n]}</button>`).join('') + '</div>';
+  fc.querySelectorAll('[data-face]').forEach(bt => bt.onclick = () => { for (const p of people) p.forceExpr = bt.dataset.face || null;
+    fc.querySelectorAll('[data-face]').forEach(x => x.classList.toggle('on', x === bt)); });
+  // (two together: 1 asks 2, 3 asks 4, 5 asks 6; the switch answers for the one asked, until her own AI does)
+  const ib = document.createElement('div'); ib.className = 'grp';
+  ib.innerHTML = '<span class="lab">互动</span><button data-inter="hand" title="1 找 2、3 找 4、5 找 6">牵手</button><button data-inter="hug" title="1 找 2、3 找 4、5 找 6">拥抱</button><button data-inter="kiss" title="1 找 2、3 找 4、5 找 6">亲吻</button><button data-inter="back" title="1 找 2、3 找 4、5 找 6">后背抱</button><button data-inter="carry" title="1 找 2、3 找 4、5 找 6">公主抱</button><button data-inter="spin" title="1 找 2、3 找 4、5 找 6">抱腰转圈</button><button data-release="1">放开</button>'
+    + `<label style="margin-left:6px"><input type="checkbox" id="refuse" ${REFUSE ? 'checked' : ''}> 对方拒绝（测试用，以后由她自己决定）</label>`;
+  fc.appendChild(ib);
+  ib.querySelectorAll('[data-inter]').forEach(bt => bt.onclick = () => window.__inter(bt.dataset.inter));
+  ib.querySelector('[data-release]').onclick = () => window.__release();
+  ib.querySelector('#refuse').onchange = (ev) => { REFUSE = ev.target.checked; };
+}
+window.__act = (name, i) => { for (const [k, p] of people.entries()) if (i === undefined || i === k) p.pendingAct = name; };
+// (11-05, user: "they have to create their own motions -- made up on the spot") a motion written there and then: given a
+// name and the words-format (as in motions_lib.js), it is ready at once -- __act(name, i) then plays it, no file edited,
+// no reload. What it says back: the words it doesn't know (so they can be put right at once), and where a hand was sent
+// that isn't a known place.
+const SPOTS = ['下巴', '嘴边', '左脸', '右脸', '头顶', '胸前', '合掌', '左腰', '右腰', '身前', '左膝', '右膝', '书左', '书右', '地面', '物件', '对方'];
+window.__motion = (name, def) => {
+  if (!name || !def || !Array.isArray(def.keys)) return { ok: false, why: '要有名字，和 keys（关键帧）' };
+  const known = new Set(WORDS.concat(['t'])), unknown = new Set(), badSpots = new Set();
+  for (const k of def.keys) for (const [w, v] of Object.entries(k)) {
+    if (!known.has(w)) unknown.add(w);
+    if (/手到$/.test(w) && !SPOTS.includes(v)) badSpots.add(v); }
+  MOTIONS[name] = Object.assign({ kind: 'words', len: Math.max(...def.keys.map(k => k.t || 0), 0.1) }, def);
+  return { ok: unknown.size === 0 && badSpots.size === 0, 不认识的词: [...unknown], 不认识的位置: [...badSpots], 用法: `__act('${name}', 第几个人)` };
+};
+document.getElementById('phys').onclick = (ev) => { PHYS = !PHYS; ev.target.textContent = PHYS ? '弹性跟随：开' : '弹性跟随：关'; ev.target.classList.toggle('on', PHYS); };
+// (for measuring when the window is in the background and the browser holds back its frames)
+function bench(n, anim, phys, draw = true) {
+  if (anim) ANIM = anim; if (phys !== undefined) PHYS = phys;
+  const gl = renderer.getContext(), px = new Uint8Array(4); let mv = 0, dr = 0, gpu = 0;
+  for (let i = 0; i < n; i++) {
+    softDisplayFrame++;
+    const a = performance.now();
+    moveOn(STEP, t * 1000);
+    if (!draw) for (const p of actors) { p.wrap.updateMatrixWorld(true); p.mesh.skeleton.update(); }
+    input.afterPose(); if (controls.enabled) controls.update(); const b = performance.now(); if (draw) renderer.render(scene, camera); const c = performance.now();
+    if (draw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const d = performance.now();
+    mv += b - a; dr += c - b; gpu += d - b;
+  }
+  simAt = performance.now();
+  const i = renderer.info.render;
+  return { people: people.length, blocks: softStats.totalBlocks, bones: softStats.totalBones, joints: softStats.totalJoints, calls: i.calls, tris: i.triangles,
+           move: +(mv / n).toFixed(2), submit: +(dr / n).toFixed(2), wait: +((gpu - dr) / n).toFixed(2), drawAndWait: +(gpu / n).toFixed(2), anim: ANIM, phys: PHYS };
+}
+// (only a yard opened from Leswi's home takes commands; one opened on its own, or the blank stage, asks for nothing)
+if (YARD_NAV && leswiUrl('/')) { yardCommands.connect(); addEventListener('pagehide', (e) => yardCommands.close(!e.persisted));
+  addEventListener('pageshow', (e) => { if (e.persisted) yardCommands.connect(); }); }
+Object.assign(window, { __cam: camera, __controls: controls, __people: people, __avatar: avatar, __walkStep: walkStep, __pose: pose, __bench: bench, __seams: seamInfo, __wayTo: wayTo, __FURN: FURN, __laneWant: laneWant, __YARD: WORLD, __world: WALK_WORLD, __yardNav: YARD_NAV, __clickFrames: clickFrames, __testSeats: TEST_SEATS, __ready: true });
+// Let the first usable frame through before preparing the other fixed times.
+if (WORLD_BUILT && !window.__pause) requestAnimationFrame(() => requestAnimationFrame(() => {
+  window.__yardTime.prepare()
+    .catch(e => console.error('其余时辰准备失败：', e));
+}));
+</script>
+<script type="module" src="./yard_watch.js"></script>
+</body>
+</html>

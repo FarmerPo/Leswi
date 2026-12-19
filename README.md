@@ -198,6 +198,28 @@ Go to Settings → Members → Add a member; one method is enough. API keys curr
 
 ---
 
+## Run from source
+
+Leswi is open source under the [Apache License 2.0](LICENSE). The installer is the easy way; to run or change the code yourself on Windows:
+
+```powershell
+git clone https://github.com/FarmerPo/Leswi.git
+cd Leswi
+py -3.15 -m pip install mcp cryptography pyjwt numpy
+py -3.15 -B -m memorynet.app          # or double-click START_MemoryNet.cmd
+py -3.15 -B -m memorynet.testrun      # full test suite
+```
+
+| Folder | What's in it |
+|---|---|
+| `memorynet/` | The app: Python backend, `webui/` front end, built-in plugins and voices |
+| `tests/` | Unit and UI tests |
+| `tools/` | Installer build (`build_ordinary.py`, Inno Setup scripts) and dev tools |
+
+Voice, web search and the browser tool need extra parts that the installer downloads for you; see `tools/ordinary_files.json` and `tools/ordinary_voice_files.json`.
+
+---
+
 ## FAQ
 
 <details>
@@ -249,4 +271,5 @@ Leswi checks this repository's Releases in the background and only lets you know
   <a href="https://github.com/FarmerPo/Leswi/releases/latest">Download for Windows</a>
 </p>
 
-<sub>Claude, GPT, DeepSeek and other names belong to their respective companies. Leswi is not affiliated with them.</sub>
+<sub>Licensed under [Apache 2.0](LICENSE). Third-party parts keep their own licenses, listed in [NOTICE](NOTICE); the yard's Bandai Namco motion data is CC BY-NC 4.0 (non-commercial only).<br>
+Claude, GPT, DeepSeek and other names belong to their respective companies. Leswi is not affiliated with them.</sub>

@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>院子背景音乐试听</title>
+<!-- Standalone audition page for the yard's background music (user, 2026-11-07: "先做两版我试听").
+     Everything is synthesized live with Web Audio: no audio files, no downloads. Not wired into dyn.html yet;
+     once the user picks a version, the engine below moves into its own module for the yard. -->
+<style>
+  body { margin: 0; background: #1f1c18; color: #eee6d8; font: 15px/1.6 "Microsoft YaHei", sans-serif; }
+  main { max-width: 640px; margin: 32px auto; padding: 0 20px; }
+  h1 { font-size: 22px; font-weight: normal; margin: 0 0 4px; }
+  .hint { color: #b5aa98; margin: 0 0 18px; }
+  button { background: #3a342c; color: #eee6d8; border: 1px solid #5a5145; border-radius: 6px; padding: 6px 14px; font: inherit; cursor: pointer; }
+  button:hover { background: #4a4238; }
+  button.on { background: #8a6d3b; border-color: #b08d4f; }
+  .tabs button { font-size: 17px; padding: 8px 22px; margin-right: 8px; }
+  #verDesc { color: #cfc3ae; min-height: 1.6em; }
+  #pieces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0 16px; }
+  #pieces button { text-align: left; }
+  #pieces small { color: #b5aa98; margin-left: 6px; }
+  .transport button { margin-right: 8px; }
+  #status { margin: 12px 0 18px; color: #e8c98a; min-height: 1.6em; }
+  .row { display: grid; grid-template-columns: 90px 1fr 80px; align-items: center; gap: 10px; margin: 6px 0; }
+  .row input { width: 100%; }
+  .row span { color: #b5aa98; text-align: right; }
+  .opts { margin-top: 14px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>院子背景音乐试听</h1>
+  <p class="hint">两版各四段，同一段每次放出来都一样。滑杆随时拉，马上就能听出变化。</p>
+  <div class="tabs"><button data-ver="A">A 温暖</button><button data-ver="B">B 空旷</button></div>
+  <p id="verDesc"></p>
+  <div id="pieces"></div>
+  <div class="transport"><button id="play">播放</button><button id="stop">停止</button><button id="replay">重播</button></div>
+  <div id="status">还没开始放。点一段曲子或者「播放」就会出声。</div>
+  <div class="row"><label for="tempo">速度</label><input id="tempo" type="range" min="0.6" max="1.4" step="0.05"><span></span></div>
+  <div class="row"><label for="density">音符多少</label><input id="density" type="range" min="0.3" max="1.8" step="0.05"><span></span></div>
+  <div class="row"><label for="bright">明亮度</label><input id="bright" type="range" min="0" max="1" step="0.01"><span></span></div>
+  <div class="row"><label for="reverb">混响</label><input id="reverb" type="range" min="0" max="1" step="0.01"><span></span></div>
+  <div class="row"><label for="volume">音量</label><input id="volume" type="range" min="0" max="0.5" step="0.01"><span></span></div>
+  <div class="opts">
+    <label><input id="mute" type="checkbox"> 静音</label>
+    <label><input id="autoNext" type="checkbox" checked> 放完接着放下一段</label>
+    <button id="reset">滑杆恢复默认</button>
+  </div>
+</main>
+<script>
+'use strict';
+// Seeded PRNG: a piece's seed fixes every note, so the user hears the same thing each time while auditioning.
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const MAJOR = [0, 2, 4, 5, 7, 9, 11], MINOR = [0, 2, 3, 5, 7, 8, 10];
+const PENTA_MAJ = [0, 2, 4, 7, 9], PENTA_MIN = [0, 3, 5, 7, 10];
+const stepOf = (scale, i) => scale[((i % scale.length) + scale.length) % scale.length] + 12 * Math.floor(i / scale.length);
+const chordOf = (scale, deg) => [0, 2, 4].map(k => stepOf(scale, deg - 1 + k));
+
+// Two versions x four pieces. root = MIDI note the melody sits on; prog = scale degrees, two bars each.
+const VERSIONS = {
+  A: { desc: '钢琴音很稀，留白多，像在屋里。', irSec: 2.4, pad: false, defaults: { tempo: 1, density: 1, bright: 0.55, reverb: 0.3 }, pieces: [
+    { name: '午后', seed: 11, root: 60, mode: 'major', bpm: 72, meter: 4, sec: 48, prog: [1, 5, 6, 4] },
+    { name: '窗边', seed: 23, root: 65, mode: 'major', bpm: 84, meter: 3, sec: 44, prog: [1, 4, 1, 5] },
+    { name: '小雨', seed: 37, root: 62, mode: 'minor', bpm: 64, meter: 4, sec: 50, prog: [1, 6, 3, 7] },
+    { name: '回家', seed: 41, root: 67, mode: 'major', bpm: 78, meter: 4, sec: 46, prog: [4, 1, 5, 6] } ] },
+  B: { desc: '底下垫长音，低音走得慢，钢琴偶尔点几下，混响拉长。', irSec: 5, pad: true, defaults: { tempo: 1, density: 1, bright: 0.4, reverb: 0.5 }, pieces: [
+    { name: '原野', seed: 101, root: 64, mode: 'minor', bpm: 56, meter: 4, sec: 50, prog: [1, 6, 4, 1] },
+    { name: '晚风', seed: 113, root: 57, mode: 'major', bpm: 52, meter: 4, sec: 50, prog: [1, 4, 6, 5] },
+    { name: '星夜', seed: 127, root: 61, mode: 'minor', bpm: 48, meter: 3, sec: 50, prog: [1, 7, 6, 7] },
+    { name: '远方', seed: 131, root: 58, mode: 'major', bpm: 60, meter: 4, sec: 48, prog: [1, 2, 4, 1] } ] },
+};
+
+// Composition: a list of events in beats. Every candidate note carries its own random r and a base chance p;
+// it sounds when r < p * density, so the density slider thins or fills the same piece instead of making a new one.
+function makeMotif(R, beats, hi, sparse) {
+  const out = []; let i = 2 + Math.floor(R() * (hi - 3));
+  for (let s = 0; s < beats * 2; s++) {
+    let p = s === 0 ? 0.85 : s % 2 === 0 ? 0.5 : 0.2; if (sparse) p *= 0.6;
+    const r = R(), step = [-2, -1, -1, 0, 1, 1, 2, 3, -3][Math.floor(R() * 9)];
+    i = clamp(i + step, 0, hi);
+    out.push({ off: s / 2, i, vel: 0.36 + R() * 0.2, dur: [1, 1.5, 2, 3][Math.floor(R() * 4)], r, p });
+  }
+  return out;
+}
+function compose(p, ver) {
+  const R = mulberry32(p.seed), sparse = ver.pad, bar = p.meter, per = 2;
+  const scale = p.mode === 'minor' ? MINOR : MAJOR, pent = p.mode === 'minor' ? PENTA_MIN : PENTA_MAJ;
+  let bars = Math.round(p.sec * p.bpm / 60 / bar) - 2; bars = Math.max(8, bars - bars % per);
+  const hi = p.root >= 64 ? 8 : 10, ev = [];
+  for (let b = 0; b < bars; b += per) {
+    const last = b + per >= bars, chord = chordOf(scale, last ? 1 : p.prog[(b / per) % p.prog.length]);
+    const t0 = b * bar, len = per * bar, low = p.root - 24 + chord[0] < 33 ? p.root - 12 : p.root - 24;
+    if (sparse) {
+      ev.push({ beat: t0, kind: 'pad', midis: chord.map(c => p.root - 12 + c), vel: 0.16, dur: len, r: 0, p: 1 });
+      ev.push({ beat: t0, kind: 'bass', midi: low + chord[0], vel: 0.32, dur: len, r: 0, p: 1 });
+      if (R() < 0.5) ev.push({ beat: t0 + Math.floor(R() * len), kind: 'piano', midi: p.root + 12 + stepOf(pent, Math.floor(R() * 5)), vel: 0.16, dur: 3, r: R(), p: 0.7 });
+    } else {
+      ev.push({ beat: t0, kind: 'piano', midi: low + chord[0], vel: 0.3, dur: len, r: 0, p: 1 });
+      const shape = [0, 1, 2, 1];
+      for (let s = 1; s < len * 2; s++) ev.push({ beat: t0 + s / 2, kind: 'piano', midi: p.root - 12 + chord[shape[Math.floor(s / 2) % 4]], vel: 0.2, dur: 1.5, r: R(), p: s % 2 === 0 ? 0.36 : 0.12 });
+    }
+  }
+  // Melody: short phrases with long rests between them; an earlier phrase sometimes comes back, shifted a little.
+  const motifs = [];
+  for (let b = sparse ? 2 : 1; b < bars - 1;) {
+    const plen = Math.min(bars - 1 - b, R() < 0.6 ? 2 : R() < 0.5 ? 1 : 3);
+    let motif;
+    if (motifs.length && R() < 0.45) { const m = motifs[Math.floor(R() * motifs.length)], sh = [0, 0, 1, -1, 2][Math.floor(R() * 5)]; motif = m.filter(n => n.off < plen * bar).map(n => ({ ...n, i: clamp(n.i + sh, 0, hi) })); }
+    else { motif = makeMotif(R, plen * bar, hi, sparse); motifs.push(motif); }
+    for (const n of motif) ev.push({ beat: b * bar + n.off, kind: 'piano', midi: p.root + stepOf(pent, n.i), vel: n.vel, dur: n.dur, r: n.r, p: n.p });
+    b += plen + (sparse ? 2 + Math.floor(R() * 3) : 1 + Math.floor(R() * 2));
+  }
+  // Ending: a slow rolled tonic chord, then two bars of tail for the reverb.
+  const tonic = chordOf(scale, 1), end = (bars - 1) * bar;
+  [p.root - 12, p.root - 12 + tonic[2], p.root + tonic[1], p.root + 12].forEach((m, k) => ev.push({ beat: end + k * 0.35, kind: 'piano', midi: m, vel: 0.3, dur: bar * 2, r: 0, p: 1 }));
+  ev.sort((a, b) => a.beat - b.beat);
+  return { events: ev, totalBeats: (bars + 2) * bar };
+}
+
+// Voices. All take (ctx, destination, start time) so the same code renders live and offline.
+const noiseBufs = new WeakMap();
+function noise(c) { let b = noiseBufs.get(c); if (!b) { b = c.createBuffer(1, c.sampleRate * 0.1, c.sampleRate); const d = b.getChannelData(0), R = mulberry32(3); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; noiseBufs.set(c, b); } return b; }
+function piano(c, dest, t, midi, vel, dur) {
+  const f = mtof(midi), ring = clamp(3.6 - (midi - 60) * 0.06, 1.2, 5), off = t + Math.min(dur, ring * 1.3);
+  const out = c.createGain(); out.gain.setValueAtTime(vel * 0.5, t); out.gain.setTargetAtTime(0, off, 0.25); out.connect(dest);
+  [1, 0.45, 0.22, 0.1, 0.05].forEach((amp, k) => {
+    const fk = f * (k + 1) * Math.sqrt(1 + 0.0004 * (k + 1) * (k + 1)); if (fk > 16000) return;
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = fk;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp * (k ? 0.6 + vel * 0.8 : 1), t + 0.004 + k * 0.001); g.gain.setTargetAtTime(0, t + 0.012, ring / (1 + k * 0.9) / 3);
+    o.connect(g); g.connect(out); o.start(t); o.stop(off + 1.5);
+  });
+  const n = c.createBufferSource(), bp = c.createBiquadFilter(), ng = c.createGain(); n.buffer = noise(c);
+  bp.type = 'bandpass'; bp.frequency.value = Math.min(8000, f * 3); bp.Q.value = 1.5;
+  ng.gain.setValueAtTime(vel * 0.08, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t + 0.05);
+}
+function pad(c, dest, t, midis, vel, dur) {
+  const out = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 0.3;
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vel, t + Math.min(3, dur * 0.4)); out.gain.setValueAtTime(vel, t + dur); out.gain.linearRampToValueAtTime(0, t + dur + 3);
+  lp.connect(out); out.connect(dest);
+  for (const m of midis) for (const d of [-7, 7]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = mtof(m); o.detune.value = d; g.gain.value = 0.5 / midis.length; o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + 3.2); }
+}
+function bass(c, dest, t, midi, vel, dur) {
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + 0.08); g.gain.setTargetAtTime(vel * 0.4, t + 0.1, dur * 0.3); g.gain.setTargetAtTime(0, t + dur, 0.6); g.connect(dest);
+  [[1, 1], [2, 0.3]].forEach(([h, a]) => { const o = c.createOscillator(), og = c.createGain(); o.frequency.value = mtof(midi) * h; og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + 4); });
+}
+function playEvent(c, dest, e, t, spb) {
+  if (e.kind === 'piano') piano(c, dest, t, e.midi, e.vel, e.dur * spb);
+  else if (e.kind === 'pad') pad(c, dest, t, e.midis, e.vel, e.dur * spb);
+  else bass(c, dest, t, e.midi, e.vel, e.dur * spb);
+}
+
+// Shared chain: input -> dry + generated-IR reverb -> lowpass (brightness) -> compressor -> master volume.
+function makeIR(c, sec) {
+  const n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate), fade = c.sampleRate * 0.01;
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), R = mulberry32(7 + ch); let y = 0;
+    for (let i = 0; i < n; i++) { const t = i / n; y += ((R() * 2 - 1) - y) * (0.6 - 0.5 * t); d[i] = y * Math.pow(1 - t, 2.2) * Math.min(1, i / fade); } }
+  return b;
+}
+const brightHz = b => 800 * Math.pow(2, b * 3.5);
+function buildGraph(c, ver, s) {
+  const g = { input: c.createGain(), dry: c.createGain(), wet: c.createGain(), conv: c.createConvolver(), tone: c.createBiquadFilter(), comp: c.createDynamicsCompressor(), master: c.createGain() };
+  g.conv.buffer = makeIR(c, ver.irSec); g.tone.type = 'lowpass'; g.tone.Q.value = 0.5;
+  g.comp.threshold.value = -14; g.comp.ratio.value = 4; g.comp.attack.value = 0.01; g.comp.release.value = 0.3;
+  g.input.connect(g.dry); g.input.connect(g.conv); g.conv.connect(g.wet);
+  g.dry.connect(g.tone); g.wet.connect(g.tone); g.tone.connect(g.comp); g.comp.connect(g.master); g.master.connect(c.destination);
+  applySettings(c, g, s, true);
+  return g;
+}
+function applySettings(c, g, s, now) {
+  const set = (param, v) => now ? param.value = v : param.setTargetAtTime(v, c.currentTime, 0.08);
+  set(g.tone.frequency, brightHz(s.bright)); set(g.wet.gain, s.reverb * 1.2); set(g.dry.gain, 1 - s.reverb * 0.5); set(g.master.gain, s.muted ? 0 : s.volume);
+}
+
+// Live playback. Notes are scheduled a little ahead against AudioContext.currentTime, never against timers.
+const $ = id => document.getElementById(id);
+const state = { ver: 'A', idx: 0, s: { ...VERSIONS.A.defaults, volume: 0.18, muted: false }, run: null, hiddenPause: false };
+let ctx = null, graph = null, graphVer = null;
+function ensureAudio() {
+  if (!ctx) ctx = new AudioContext();
+  if (graphVer !== state.ver) { if (graph) graph.master.disconnect(); graph = buildGraph(ctx, VERSIONS[state.ver], state.s); graphVer = state.ver; }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+function stopRun() {
+  const run = state.run; state.run = null; if (!run) return;
+  run.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.15); setTimeout(() => run.bus.disconnect(), 1500);
+}
+function startPiece() {
+  ensureAudio(); stopRun();
+  const ver = VERSIONS[state.ver], p = ver.pieces[state.idx], bus = ctx.createGain(); bus.connect(graph.input);
+  state.run = { p, comp: compose(p, ver), bus, i: 0, anchorTime: ctx.currentTime + 0.15, anchorBeat: 0, spb: 60 / (p.bpm * state.s.tempo) };
+  render();
+}
+const timeOf = (run, beat) => run.anchorTime + (beat - run.anchorBeat) * run.spb;
+function tick() {
+  const run = state.run; if (!run || ctx.state !== 'running') return;
+  const now = ctx.currentTime, ev = run.comp.events;
+  while (run.i < ev.length && timeOf(run, ev[run.i].beat) < now + 0.3) {
+    const e = ev[run.i++]; if (e.r < e.p * state.s.density) playEvent(ctx, run.bus, e, Math.max(timeOf(run, e.beat), now + 0.01), run.spb);
+  }
+  const total = run.comp.totalBeats * run.spb, at = now - run.anchorTime + run.anchorBeat * run.spb;
+  $('status').textContent = '正在放：' + (state.ver === 'A' ? 'A 温暖' : 'B 空旷') + ' · ' + run.p.name + '　' + clockOf(at) + ' / ' + clockOf(total);
+  if (timeOf(run, run.comp.totalBeats) < now) {
+    if ($('autoNext').checked) { state.idx = (state.idx + 1) % 4; startPiece(); }
+    else { stopRun(); $('status').textContent = '放完了。'; render(); }
+  }
+}
+const clockOf = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+setInterval(tick, 50);
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden && ctx.state === 'running') { ctx.suspend(); state.hiddenPause = true; }
+  else if (!document.hidden && state.hiddenPause) { ctx.resume(); state.hiddenPause = false; }
+});
+
+// UI.
+const SLIDERS = { tempo: v => '×' + (+v).toFixed(2), density: v => '×' + (+v).toFixed(2), bright: v => Math.round(brightHz(v)) + ' Hz', reverb: v => Math.round(v * 100) + '%', volume: v => Math.round(v * 200) + '%' };
+function render() {
+  const ver = VERSIONS[state.ver];
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.ver === state.ver));
+  $('verDesc').textContent = ver.desc;
+  $('pieces').innerHTML = '';
+  ver.pieces.forEach((p, k) => {
+    const b = document.createElement('button'); b.textContent = (k + 1) + '. ' + p.name;
+    const sm = document.createElement('small'); sm.textContent = (p.meter === 3 ? '三拍 · ' : '') + '约 ' + Math.round(compose(p, ver).totalBeats * 60 / p.bpm) + ' 秒'; b.appendChild(sm);
+    b.classList.toggle('on', k === state.idx); b.onclick = () => { state.idx = k; startPiece(); }; $('pieces').appendChild(b);
+  });
+  for (const k in SLIDERS) { $(k).value = state.s[k]; $(k).nextElementSibling.textContent = SLIDERS[k](state.s[k]); }
+  $('mute').checked = state.s.muted;
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  if (state.ver === b.dataset.ver) return;
+  if (ctx) stopRun(); state.ver = b.dataset.ver; state.idx = 0; Object.assign(state.s, VERSIONS[state.ver].defaults);
+  $('status').textContent = '换到' + b.textContent + '，点一段曲子开始。'; render();
+});
+for (const k in SLIDERS) $(k).oninput = () => {
+  const v = +$(k).value, run = state.run; state.s[k] = v; $(k).nextElementSibling.textContent = SLIDERS[k](v);
+  if (k === 'tempo' && run) { const now = ctx.currentTime; run.anchorBeat += (now - run.anchorTime) / run.spb; run.anchorTime = now; run.spb = 60 / (run.p.bpm * v); }
+  if (graph) applySettings(ctx, graph, state.s, false);
+};
+$('mute').onchange = () => { state.s.muted = $('mute').checked; if (graph) applySettings(ctx, graph, state.s, false); };
+$('play').onclick = () => { if (!state.run) startPiece(); else ensureAudio(); };
+$('stop').onclick = () => { if (ctx) stopRun(); $('status').textContent = '停了。'; };
+$('replay').onclick = startPiece;
+$('reset').onclick = () => { const vol = state.s.volume, muted = state.s.muted; state.s = { ...VERSIONS[state.ver].defaults, volume: vol, muted }; render(); if (graph) applySettings(ctx, graph, state.s, false); if (state.run) { const run = state.run, now = ctx.currentTime; run.anchorBeat += (now - run.anchorTime) / run.spb; run.anchorTime = now; run.spb = 60 / (run.p.bpm * state.s.tempo); } };
+render();
+
+// For checking without speakers: render one piece offline and report its length, note count and levels.
+window.bgmCheck = async function (verKey, idx) {
+  const ver = VERSIONS[verKey], p = ver.pieces[idx], comp = compose(p, ver), spb = 60 / p.bpm, sec = comp.totalBeats * spb + 1, rate = 22050;
+  const oc = new OfflineAudioContext(2, Math.ceil(rate * sec), rate), g = buildGraph(oc, ver, { ...ver.defaults, volume: 0.18, muted: false });
+  let notes = 0; for (const e of comp.events) if (e.r < e.p) { playEvent(oc, g.input, e, 0.05 + e.beat * spb, spb); notes++; }
+  const d = (await oc.startRendering()).getChannelData(0); let peak = 0, sum = 0, silentRun = 0, longestSilence = 0;
+  for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); peak = Math.max(peak, a); sum += a * a; silentRun = a < 0.001 ? silentRun + 1 : 0; longestSilence = Math.max(longestSilence, silentRun); }
+  return { piece: p.name, sec: +sec.toFixed(1), notes, peak: +peak.toFixed(3), rms: +Math.sqrt(sum / d.length).toFixed(4), longestSilenceSec: +(longestSilence / rate).toFixed(1), finite: Number.isFinite(sum) };
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Leswi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<!-- The service sets the saved appearance before the first paint. -->
+<script>if (document.documentElement.dataset.theme === 'auto') document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';</script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icon.ico" type="image/x-icon">
+<script type="importmap">{"imports": {"three": "/vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M14 18a22 22 0 0 1 40 14"/><path d="M50 46A22 22 0 0 1 10 32"/></g><circle cx="32" cy="32" r="6" fill="currentColor"/></svg><span>Leswi</span>
+      <details class="space-actions" id="newSpaceMenu">
+        <summary class="new-space" id="newSpace" aria-label="新建空间" title="新建空间"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="space-actions-list">
+          <button type="button" data-new-space="work">新建工作区</button>
+          <button type="button" data-new-space="life">新建陪伴区</button>
+        </div>
+      </details>
+      <button id="closeSidebar" class="icon-btn" aria-label="收起空间列表" title="收起空间列表">×</button>
+    </div>
+    <div class="workspace-tabs" aria-label="空间分类">
+      <button type="button" id="workTab" aria-pressed="true"><span>工作</span><small id="workNews" class="category-count" aria-hidden="true" hidden></small><i id="workRunning" class="category-working" aria-hidden="true" title="工作中" hidden></i></button>
+      <button type="button" id="lifeTab" aria-pressed="false"><span>聊天</span><small id="lifeUnread" class="category-count" aria-hidden="true" hidden></small></button>
+    </div>
+    <button type="button" id="sideSearch" class="side-search"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span>搜索聊天记录</span><kbd>Ctrl F</kbd></button>
+    <div class="side-title">空间</div>
+    <nav id="spaces"></nav>
+    <div class="side-fill"></div>
+    <div class="side-title member-heading"><span>成员</span><button type="button" class="side-refresh" id="addMember" title="添加成员" aria-label="添加成员"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="side-refresh" id="recheckMembers" title="重新查一遍登录状态" aria-label="重新查一遍登录状态"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button></div>
+    <div id="members"></div>
+    <div class="side-foot">
+      <button class="side-link" id="openHome" title="大家的院子（3D）"><svg class="ico" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/></svg> 家</button>
+      <button class="side-link" id="statsBtn" title="只有数字和图表，不显示聊天内容">统计</button>
+      <button class="side-link" id="openPhone" title="用手机连接这个工作空间" hidden>手机</button>
+      <button class="side-link" id="openSettings"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg> 设置</button>
+      <button class="upgrade" id="upgradeBtn" hidden></button>
+    </div>
+    <div class="upgrade-progress" id="upgradeProgress" hidden><div class="bar"><i id="upgradeBar"></i></div><small id="upgradeText"></small></div>
+  </aside>
+
+  <button type="button" id="sidebarBackdrop" aria-label="收起空间列表" hidden></button>
+  <main id="main">
+    <header id="topbar">
+      <div class="top-left">
+        <button type="button" id="sidebarToggle" class="ghost" aria-expanded="false" aria-controls="sidebar" title="展开空间列表">空间</button>
+        <span id="spaceName" class="space-name"></span>
+        <button id="renameSpace" class="icon-btn" title="改名"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+      </div>
+      <div class="top-right">
+        <button type="button" id="embedModelBtn" class="upgrade ready" hidden>下载记忆检索模型</button>
+        <button type="button" id="appUpdateBtn" class="upgrade ready" hidden>Leswi 有新版本</button>
+        <details class="space-actions" id="companionActions" hidden>
+          <summary class="icon-btn" aria-label="陪伴区操作" title="陪伴区操作">⋯</summary>
+          <div class="space-actions-list"><button type="button" id="monthlyReviewMenu">每月变化</button><button type="button" id="newGroup">拉人进群</button></div>
+        </details>
+        <button type="button" id="notepadBtn" class="ghost" aria-expanded="true" aria-controls="notepad">记事本</button>
+        <button id="historyBtn" class="ghost">历史</button>
+        <button id="rollback" class="ghost" hidden>改动列表</button>
+        <button id="homePause" class="ghost" hidden></button>
+        <button id="stopAll" class="ghost" title="停止当前工作区的回答和任务；不是可恢复的暂停">全部停止</button>
+        <button type="button" id="searchBtn" class="icon-btn" title="搜索全部聊天记录" aria-label="搜索全部聊天记录"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+        <button type="button" id="workProgressBtn" class="ghost" aria-expanded="true" aria-controls="progressScroll"><span>工作进度</span><small id="workProgressCounts" hidden></small></button>
+      </div>
+    </header>
+
+    <section id="scroller">
+      <div id="thread"></div>
+      <div id="working"></div>
+    </section>
+
+    <footer id="composerWrap">
+      <div id="workingBar" class="working-bar" hidden></div>
+      <div id="talking" class="talking" hidden></div>
+      <div class="muted" id="lifeDeliveryStatus" role="status" hidden></div>
+      <div id="composer">
+        <div class="composer-route">
+          <div id="discussionMode" class="discussion-mode" hidden>
+            <span id="discussionModeLabel">合作讨论</span>
+            <button type="button" id="discussionEdit" hidden></button>
+            <button type="button" id="discussionExit" title="退出合作讨论" aria-label="退出合作讨论">×</button>
+          </div>
+          <div id="sendTo" class="send-to" role="status" aria-live="polite"></div>
+        </div>
+        <div id="chips"></div>
+        <div class="composer-entry">
+          <textarea id="input" rows="1" spellcheck="false" placeholder="输入消息…"></textarea>
+          <div id="voiceStatus" role="status" aria-live="polite"></div>
+        </div>
+        <div class="composer-bar">
+          <div class="bar-left">
+            <button id="attach" class="icon-btn" title="添加" aria-label="添加"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <input id="fileInput" type="file" multiple hidden>
+            <div class="mode-row">
+              <select id="mode" class="pill" title="没 @ 人时这条消息怎么答" aria-label="回答方式"></select>
+              <span id="project" class="permission-slot"></span>
+            </div>
+            <div class="project-pick">
+              <button id="projectBtn" class="chip-btn pill" title="选择这段对话使用的项目">项目</button>
+              <div id="projectPanel" class="joint-panel project-panel" hidden></div>
+            </div>
+          </div>
+          <div class="voice-tools" id="voiceBar" hidden>
+            <button type="button" class="icon-btn" id="voiceCancel" title="取消语音" aria-label="取消语音" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            <button type="button" class="icon-btn" id="voiceRecord" title="录音" aria-label="录音">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+          <button id="send" class="send" title="Enter 发送，Shift+Enter 换行" aria-label="发送"><svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        </div>
+      </div>
+      <div class="hint" hidden>Enter 发送，Shift+Enter 换行。选好输入框旁的项目后照平常说就行，要不要改由 AI 自己判断：最大权限开着就直接改；关着时会弹出卡片，点"同意"才改。</div>
+    </footer>
+  </main>
+
+  <aside id="progressPanel" aria-label="工作进度与记事本">
+    <div class="progress-head">
+      <button id="progressToggle" class="ghost" aria-expanded="true" title="收起整个右栏">收起整个右栏</button>
+      <button type="button" id="closeProgress" class="icon-btn" aria-label="收起工作进度" title="收起工作进度">×</button>
+      <small id="progressCounts"></small>
+    </div>
+    <div id="progressBody">
+      <div id="progressScroll">
+      <section id="progressWaitBox"><h3>等你处理</h3>
+        <div id="progressWaiting"></div><div id="progressInbox"></div><div id="progressRelease"></div><div id="progressIssues"></div></section>
+      <div id="progressSending" class="progress-card" role="status" hidden>已收到，正在分派</div>
+      <div id="progressMembers"></div>
+      <details id="progressDetails"><summary>任务与交接</summary>
+      <section id="progressRelayBox"><div id="progressRelay"></div></section>
+      <section id="progressTodayBox"><h3>今天的任务</h3><div id="progressTasks"></div></section>
+      <details id="progressHistory"><summary>历史</summary>
+        <h4>更早的任务</h4><div id="progressOldTasks"></div>
+        <h4>已处理</h4><div id="progressDone"></div>
+        <h4>接力与交接</h4><div id="progressRelayDone"></div><div id="progressCalls"></div>
+        <h4>派发记录</h4><div id="progressDispatch"></div>
+        <h4>发布记录</h4><div id="progressReleaseRecords"></div>
+        <h4>系统记录</h4><div id="progressRecords"></div><div id="progressIdle"></div>
+      </details>
+      </details>
+      </div>
+      <section id="notepad" aria-label="我的记事本 · 不发给成员"><div class="notepad-head"><h3>我的记事本 · 不发给成员</h3><button type="button" id="closeNotepad" class="icon-btn" aria-label="收起记事本" title="收起记事本">×</button></div>
+        <div class="progress-card note-new">
+          <textarea id="noteInput" rows="2" placeholder="随手记点什么…可以直接粘贴截图，Ctrl+Enter 记下"></textarea>
+          <div id="notePending" class="note-pics"></div>
+          <div class="row"><button id="notePick">放截图</button><span style="flex:1"></span><button id="noteAdd" class="primary">记下</button></div>
+          <input id="noteFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+        </div>
+        <div id="noteList"></div>
+      </section>
+    </div>
+  </aside>
+
+  <aside id="drawer" hidden>
+    <div class="drawer-head">
+      <select id="histView"></select>
+      <button type="button" id="histFiles" class="ghost" aria-pressed="false">文件</button>
+      <button id="closeDrawer" class="icon-btn" title="关闭历史" aria-label="关闭历史">✕</button>
+    </div>
+    <div class="hist-search"><input id="histSearch" type="search" placeholder="搜索全部聊天记录（Ctrl+F）"><small id="histFound"></small></div>
+    <div id="histList"></div>
+    <button id="histMore" class="ghost wide">加载更早的</button>
+  </aside>
+</div>
+
+<div id="dropzone" hidden><div>松开鼠标，添加为附件</div></div>
+<dialog id="firstScreen" class="dialog first-screen" aria-labelledby="firstScreenTitle">
+  <h2 id="firstScreenTitle">欢迎使用 Leswi</h2>
+  <p class="muted">先把第一个 AI 成员加进来。</p>
+  <div class="actions"><button type="button" class="primary" id="firstScreenAdd" autofocus>添加成员</button></div>
+</dialog>
+<div id="modal" hidden><div class="dialog" id="dialog"></div></div>
+<div id="toast" hidden></div>
+<div id="viewer" hidden><img id="viewerImg" alt=""></div>
+<script src="i18n.js"></script>
+<script src="progress.js"></script>
+<script src="files.js"></script>
+<script src="brands.js"></script>
+<script src="app.js"></script>
+  <script src="model-download.js"></script>
+<script src="phone-link.js"></script>
+<script src="imported-transcript.js"></script>
+<script src="voice.js"></script>
+<script src="space-wizard.js"></script>
+<script src="notepad.js"></script>
+<script src="reading.js"></script>
+</body>
+</html>

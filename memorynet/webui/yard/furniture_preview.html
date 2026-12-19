@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8"><title>家具与房间试演</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#17232a;color:#e5eeeb;font:14px 'Microsoft YaHei',sans-serif}
+canvas{display:block}aside{position:absolute;top:16px;left:16px;width:300px;padding:16px;background:#17232aed;border:1px solid #77938a;border-radius:10px;max-height:85vh;overflow:auto}
+h1{font-size:18px;margin:0 0 12px}label{display:block;margin:8px 0}input,select,button{font:inherit;background:#2b444a;color:#eef4ee;border:1px solid #78948d;border-radius:4px;padding:5px;max-width:100%}button{cursor:pointer;margin:4px 2px}pre{white-space:pre-wrap;font:12px 'Microsoft YaHei',sans-serif;line-height:1.6}.hint{color:#acc8c2;font-size:12px}
+</style>
+<script type="importmap">{"imports":{"three":"./three/three.module.js"}}</script>
+<aside><h1>家具与房间试演</h1>
+<form><label>房间 <select name="room"><option value="1">一号房</option><option value="2">二号房</option><option value="3" selected>三号房</option><option value="4">四号房</option></select></label>
+<label>外形文件 <input name="style" value="furniture_codex.js" required pattern="(furniture_styles/)?[a-zA-Z0-9_\-]+\.js"></label><button>打开</button></form>
+<label>试坐身体 <select id="body"><option value="0">Claude</option><option value="1">GPT</option><option value="2" selected>Codex</option><option value="3">DeepSeek</option></select></label>
+<button id="play" disabled>坐下打字</button><button id="stand" disabled>起身</button><button id="check" disabled>检查四具身体</button>
+<p class="hint">拖动环视，滚轮缩放。仅打开选定房间；摆放和动作结果分开显示。</p><pre id="result" role="status">正在加载……</pre></aside>
+<script type="module" src="./furniture_preview.js"></script></html>

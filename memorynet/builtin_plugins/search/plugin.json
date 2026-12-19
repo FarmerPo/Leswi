@@ -1,0 +1,18 @@
+{
+ "id": "search",
+ "name": "网页搜索",
+ "type": "mcp",
+ "description": "搜索网页并把网页读成文字，给 DeepSeek、Gemini 用。DuckDuckGo 拒绝请求时改用 Bing，无需密钥。",
+ "source": "github.com/nickclyde/duckduckgo-mcp-server",
+ "command": "{python}",
+ "args": ["{leswi}/pyplugin.py", "{runtime}/vendor-web;{runtime}/vendor-mcp", "search_gateway"],
+ "runtime": ["vendor-web/duckduckgo_mcp_server/server.py", "vendor-mcp"],
+ "approve": true,
+ "when": "always",
+ "tools": ["search", "fetch_content"],
+ "members": ["deepseek", "gemini"],
+ "costs": false,
+ "touches": ["把搜索词发给 DuckDuckGo，遇到拦截时发给 Bing", "打开成员要读的网页"],
+ "replaces": {"type": "mcp", "python": "duckduckgo_mcp_server", "shipped": "vendor-web"},
+ "network": true
+}

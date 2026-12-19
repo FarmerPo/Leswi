@@ -1,0 +1,21 @@
+{
+ "id": "playwright",
+ "name": "浏览器",
+ "type": "mcp",
+ "description": "打开网页、看页面、点、填、截图、看报错（微软官方 @playwright/mcp，用电脑上的 Edge，不另开窗口）。只在动手干活时给成员。",
+ "source": "github.com/microsoft/playwright-mcp",
+ "command": "{runtime}/vendor-browser/node.exe",
+ "args": ["{runtime}/vendor-browser/node_modules/@playwright/mcp/cli.js", "--browser", "msedge", "--headless", "--isolated",
+          "--output-dir", "{data}/browser-shots"],
+ "runtime": ["vendor-browser/node.exe", "vendor-browser/node_modules/@playwright/mcp/cli.js"],
+ "approve": true,
+ "when": "work",
+ "tools": ["browser_navigate", "browser_snapshot", "browser_take_screenshot", "browser_click", "browser_type",
+           "browser_evaluate", "browser_console_messages", "browser_wait_for", "browser_close"],
+ "costs": false,
+ "touches": ["打开成员要看的网页", "截图存在数据文件夹的 browser-shots 里"],
+ "check": {"tool": "browser_navigate", "arguments": {"url": "{page}"}},
+ "replaces": {"type": "mcp", "node": ["@playwright/mcp", "playwright", "playwright-core"], "entry": "cli.js",
+              "shipped": "vendor-browser"},
+ "network": true
+}

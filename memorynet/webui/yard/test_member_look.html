@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>成员视角实测</title>
+<style>body{margin:16px;background:#20242c;color:#eee;font:15px sans-serif}iframe{width:65vw;height:55vh;border:0}img{max-width:30vw;vertical-align:top}pre{white-space:pre-wrap}button,select{font:inherit;margin:8px;padding:6px}</style>
+</head><body>
+<p>独立实测页：使用院子测试名单，不连接家里、不叫模型。图片可下载；变化比较以同一视角为前提。</p>
+<iframe id="yard" title="测试院子"></iframe><img id="preview" alt="成员眼中的画面">
+<div><button id="measure" disabled>运行实测</button><select id="member" aria-label="成员"></select><button id="take" disabled>拍一张并下载</button></div>
+<pre id="result">正在准备院子……</pre>
+<script type="module">
+const frame = document.querySelector('#yard'), result = document.querySelector('#result');
+const measure = document.querySelector('#measure'), take = document.querySelector('#take'), member = document.querySelector('#member');
+const bodies = ['Codex_v4p_kf.bbmodel','GPT_priest_sf.bbmodel','Claude_v5f.bbmodel','DeepSeek_v3p_rf.bbmodel'];
+frame.src = './dyn.html?' + new URLSearchParams({ pause:'1', anim:'idle', yard:'1', roster:JSON.stringify(bodies.map((body,i)=>({member:'test-'+i,name:['小克','GPT','Claude','DeepSeek'][i],body}))) });
+let look, api, imageUrl, loadingChecks = false;
+function preview(shot) { if (imageUrl) URL.revokeObjectURL(imageUrl); imageUrl = URL.createObjectURL(shot.blob); document.querySelector('#preview').src = imageUrl; }
+function describe(report) {
+  const range = values => `${Math.min(...values).toFixed(1)}～${Math.max(...values).toFixed(1)}`;
+  return `检查通过 ${report.checks} 项；相机初始化 ${report.setupMs.toFixed(1)} 毫秒。\n院子空闲帧间隔：中位 ${report.baseline.medianMs.toFixed(1)}、最慢 ${report.baseline.worstMs.toFixed(1)} 毫秒。\n冷拍第一张 512×384：同步 ${report.first.syncMs.toFixed(1)}、含编码 ${report.first.totalMs.toFixed(1)}、帧间隔 ${report.first.frameMs.toFixed(1)} 毫秒。\n\n`
+    + report.sizes.map(s => `${s.width}×${s.height}：\n首次使用这个尺寸：同步 ${s.firstAtSize.syncMs.toFixed(1)}、含编码 ${s.firstAtSize.totalMs.toFixed(1)}、最慢帧 ${s.firstAtSize.frameMs.toFixed(1)} 毫秒。\n随后五张：同步 ${range(s.warm.map(x=>x.syncMs))}、含编码 ${range(s.warm.map(x=>x.totalMs))}、最慢帧 ${range(s.warm.map(x=>x.frameMs))} 毫秒；图片 ${(s.warm[0].bytes/1024).toFixed(1)} KB。`).join('\n\n')
+    + '\n\n变化比较：\n' + Object.entries({静止:'still',风吹叶子:'wind',有人走近:'arrived',人在身后:'behind',天黑:'night',转头:'turned'}).map(([name,key])=>{
+      const c = report.comparisons[key]; return name+'：'+(!c.comparable?'视角不同，单独标记':(c.changed?'有变化':'没有明显变化')+`；平均色差 ${(100*c.mean).toFixed(2)}%，明显改变的像素 ${(100*c.fraction).toFixed(2)}%`);
+    }).join('\n') + '\n\n各尺寸比较放在冷拍之后，复用同一相机。这些是本机实测，尚未验证模型识图效果。';
+}
+const ready = setInterval(() => {
+  const win = frame.contentWindow;
+  if (!win.__ready) return;
+  if (!loadingChecks) { loadingChecks = true; const script = win.document.createElement('script'); script.type = 'module'; script.src = './yard_look.test.js'; win.document.body.append(script); }
+  if (!win.__memberLookTest) return;
+  clearInterval(ready); api = win.__memberLookTest; look = api.makeMemberLook({ scene:win.__world.group.parent });
+  win.__people.forEach((p,i)=>member.add(new Option(p.name || String(i+1),i)));
+  measure.disabled = take.disabled = false; result.textContent = '院子已准备好，可拍摄或运行实测。';
+  window.__ready = true;
+},50);
+take.onclick = async () => { take.disabled = measure.disabled = true; try { const shot = await look.take(frame.contentWindow.__people[Number(member.value)]); preview(shot); api.saveLook(shot); result.textContent = JSON.stringify({宽:shot.width,高:shot.height,字节:shot.bytes,同步毫秒:shot.syncMs,总毫秒:shot.totalMs},null,2); } catch(e) { result.textContent = '拍摄失败：'+e.message.slice(0,300); } finally { take.disabled = measure.disabled = false; } };
+measure.onclick = async () => { take.disabled = measure.disabled = true; result.textContent = '正在实测，请保持页面在前台……'; try { const report = await api.runLookChecks(frame.contentWindow, preview); window.__lookReport = report; result.textContent = describe(report); } catch(e) { result.textContent = '实测失败：'+e.message.slice(0,300); } finally { take.disabled = measure.disabled = false; } };
+</script></body></html>

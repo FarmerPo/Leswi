@@ -1,0 +1,306 @@
+{
+  "scope": "full",
+  "ok": true,
+  "source": {
+    "report": "%TEMP%/claude/verified_report2.json",
+    "sha256": "846d8a864bfe9b4eb63a62856791239344bd96a6d66de1d2b3be82980b6687f6",
+    "selection": "Exact discovery identities and group attempt fields for prelight, retries and imported attachment tests; output, timings and fingerprints omitted."
+  },
+  "discovered": [
+    "test_yard_edge_cleanup.EdgeCleanupTests.test_run_edge_keeps_the_timeout_diagnosis_when_cleanup_fails",
+    "test_yard_edge_cleanup.EdgeCleanupTests.test_child_holding_the_pipe_goes_after_its_parent_has_exited",
+    "test_yard_edge_cleanup.EdgeCleanupTests.test_a_failed_cleanup_is_reported_and_the_tree_still_ends",
+    "test_testjobs.QueueTests.test_three_processes_share_one_slot_and_report_fifo_rank_despite_different_localappdata",
+    "test_testjobs.QueueTests.test_test_timeout_terminates_the_whole_child_tree",
+    "test_testjobs.QueueTests.test_publishing_wait_longer_than_timeout_does_not_spend_execution_budget",
+    "test_testjobs.QueueTests.test_publish_panel_receives_and_clears_queue_rank_without_replacing_owner",
+    "test_testjobs.QueueTests.test_only_actual_full_suite_enters_queue_tiny_nested_fixtures_do_not",
+    "test_testjobs.QueueTests.test_next_admission_waits_until_job_empty_confirmation_has_returned",
+    "test_testjobs.QueueTests.test_nested_verified_process_keeps_admission_even_with_a_sanitized_environment",
+    "test_testjobs.QueueTests.test_machine_queue_is_independent_of_isolated_temp_and_localappdata",
+    "test_testjobs.QueueTests.test_killed_waiter_does_not_leave_a_guarded_stale_ticket",
+    "test_testjobs.QueueTests.test_killed_owner_does_not_leave_a_stale_slot",
+    "test_testjobs.QueueTests.test_killed_executor_drains_children_and_grandchildren_before_next_admission",
+    "test_testjobs.QueueTests.test_guardian_crash_fails_closed_instead_of_reclaiming_unconfirmed_children",
+    "test_testjobs.QueueTests.test_execution_and_waiting_clocks_are_recorded_separately",
+    "test_testjobs.QueueTests.test_exception_releases_slot",
+    "test_testjobs.EnvironmentAndImpactTests.test_runtime_and_localappdata_are_both_part_of_environment_identity",
+    "test_testjobs.EnvironmentAndImpactTests.test_fake_cli_selects_all_nine_consumers_and_never_reuses_a_full_receipt",
+    "test_testjobs.EnvironmentAndImpactTests.test_development_test_child_uses_official_runtime_not_old_source_runtime",
+    "unittest.loader._FailedTest.test_prelight_timing",
+    "test_draw.SeveralAtOnceTests.test_they_really_run_at_the_same_time_with_a_short_prompt",
+    "test_draw.SeveralAtOnceTests.test_how_many",
+    "test_draw.RuleTests.test_pictures_are_taken_from_codexs_own_folder_and_its_copy_removed",
+    "test_draw.RuleTests.test_pictures_are_collected_from_the_drawing_folder",
+    "test_draw.RuleTests.test_concurrent_cli_calls_take_only_their_own_thread_pictures",
+    "test_draw.RuleTests.test_codex_draws_in_its_restricted_sandbox_with_image_generation",
+    "test_draw.EngineTests.test_gpt_draws_on_the_website_when_chosen_with_only_the_request",
+    "test_draw.ChatTests.test_the_window_shows_reuses_and_serves_pictures",
+    "test_draw.ChatTests.test_drawing_words_alone_start_no_drawing",
+    "test_draw.ChatTests.test_a_drawing_round_keeps_the_picture_with_the_reply",
+    "test_attachments.ChatTests.test_video_failures_and_combined_image_limit",
+    "test_attachments.ChatTests.test_real_video_frames_reach_invited_members",
+    "test_attachments.ChatTests.test_files_reach_the_prompt_images_reach_the_member_names_reach_the_record",
+    "test_attachments.ChatTests.test_ffmpeg_is_found_in_leswis_vendor_folder_then_on_path_else_explained",
+    "test_attachments.ChatTests.test_a_video_keeps_only_its_frames_which_shrink_like_pictures",
+    "test_attachments.TidyImagesTests.test_real_shrink_is_512_and_gallery_stays_192",
+    "test_attachments.TidyImagesTests.test_old_pasted_pictures_shrink_once_and_still_open",
+    "test_attachments.TidyImagesTests.test_members_pictures_and_failures_are_left_alone",
+    "test_attachments.ShownPicturesTests.test_take_shown_keeps_only_real_pictures_inside_the_project",
+    "test_attachments.ShownPicturesTests.test_reply_shows_project_pictures_and_the_block_stays_hidden",
+    "test_attachments.ReadTests.test_zip_includes_readable_text_and_refuses_tricks",
+    "test_attachments.ReadTests.test_word_keeps_paragraphs",
+    "test_attachments.ReadTests.test_unsupported_and_too_long",
+    "test_attachments.ReadTests.test_text_in_utf8_and_gbk",
+    "test_attachments.ReadTests.test_limits",
+    "test_attachments.ReadTests.test_images_png_and_jpg_only",
+    "test_attachments.ReadTests.test_a_clipboard_bitmap_becomes_a_valid_png",
+    "test_attachments.PictureListTests.test_two_pictures_in_one_message_the_second_is_dash_two",
+    "test_attachments.PictureListTests.test_the_window_still_reads_the_stored_lines",
+    "test_attachments.PictureListTests.test_the_users_pictures_go_with_their_next_message_only",
+    "test_attachments.PictureListTests.test_the_request_is_read_by_number_only",
+    "test_attachments.PictureListTests.test_the_conversation_numbers_each_picture_in_the_order_it_is_taken",
+    "test_attachments.PictureListTests.test_take_how_only_when_the_conversation_has_numbered_pictures",
+    "test_attachments.PictureListTests.test_older_messages_get_numbers_too_and_cut_words_keep_them",
+    "test_attachments.PictureListTests.test_missing_numbers_and_shrunk_pictures_are_said_and_nothing_replaces_them",
+    "test_attachments.PictureListTests.test_every_number_gives_exactly_its_own_file_from_both_places",
+    "test_attachments.PictureListTests.test_drawn_pictures_show_their_gallery_numbers_and_can_be_taken",
+    "test_attachments.PictureListTests.test_a_member_asks_by_number_and_gets_the_picture_then_answers",
+    "test_attachments.FindPicturesTests.test_meaning_finds_a_logo_by_icon_and_words_still_work_without_the_model",
+    "test_attachments.FindPicturesTests.test_finished_and_newest_first_and_older_versions_on_one_line",
+    "test_attachments.FindPicturesTests.test_at_most_two_pictures_an_answer",
+    "test_attachments.FindPicturesTests.test_a_taken_picture_is_shrunk_to_512_unless_the_full_one_is_asked",
+    "test_attachments.FindPicturesTests.test_a_logo_twenty_messages_back_is_found_and_only_it_is_taken",
+    "test_attachments.ConnectorImageTests.test_codex_image_files_exist_during_the_call_and_are_gone_after",
+    "test_attachments.ConnectorImageTests.test_codex_gets_image_files_and_claude_gets_base64_in_stdin",
+    "test_attachments.ConnectorImageTests.test_claude_stream_output_is_read_from_its_result_event",
+    "test_attachments.ChatTests.test_video_failures_and_combined_image_limit",
+    "test_attachments.ChatTests.test_real_video_frames_reach_invited_members",
+    "test_attachments.ChatTests.test_files_reach_the_prompt_images_reach_the_member_names_reach_the_record",
+    "test_attachments.ChatTests.test_ffmpeg_is_found_in_leswis_vendor_folder_then_on_path_else_explained",
+    "test_attachments.ChatTests.test_a_video_keeps_only_its_frames_which_shrink_like_pictures"
+  ],
+  "groups": [
+    [
+      "tests.test_attachments"
+    ],
+    [
+      "tests.test_testjobs"
+    ],
+    [
+      "tests.test_draw"
+    ],
+    [
+      "tests.test_yard_edge_cleanup"
+    ],
+    [
+      "tests.test_prelight_timing"
+    ]
+  ],
+  "attempts": [
+    {
+      "names": [
+        "tests.test_attachments"
+      ],
+      "ok": true,
+      "retry": false,
+      "counts": {
+        "ran": 36
+      },
+      "detail": {
+        "ids": [
+          "tests.test_attachments.ChatTests.test_a_video_keeps_only_its_frames_which_shrink_like_pictures",
+          "tests.test_attachments.ChatTests.test_ffmpeg_is_found_in_leswis_vendor_folder_then_on_path_else_explained",
+          "tests.test_attachments.ChatTests.test_files_reach_the_prompt_images_reach_the_member_names_reach_the_record",
+          "tests.test_attachments.ChatTests.test_real_video_frames_reach_invited_members",
+          "tests.test_attachments.ChatTests.test_video_failures_and_combined_image_limit",
+          "tests.test_attachments.ConnectorImageTests.test_claude_stream_output_is_read_from_its_result_event",
+          "tests.test_attachments.ConnectorImageTests.test_codex_gets_image_files_and_claude_gets_base64_in_stdin",
+          "tests.test_attachments.ConnectorImageTests.test_codex_image_files_exist_during_the_call_and_are_gone_after",
+          "tests.test_attachments.FindPicturesTests.test_a_logo_twenty_messages_back_is_found_and_only_it_is_taken",
+          "tests.test_attachments.FindPicturesTests.test_a_taken_picture_is_shrunk_to_512_unless_the_full_one_is_asked",
+          "tests.test_attachments.FindPicturesTests.test_at_most_two_pictures_an_answer",
+          "tests.test_attachments.FindPicturesTests.test_finished_and_newest_first_and_older_versions_on_one_line",
+          "tests.test_attachments.FindPicturesTests.test_meaning_finds_a_logo_by_icon_and_words_still_work_without_the_model",
+          "tests.test_attachments.PictureListTests.test_a_member_asks_by_number_and_gets_the_picture_then_answers",
+          "tests.test_attachments.PictureListTests.test_drawn_pictures_show_their_gallery_numbers_and_can_be_taken",
+          "tests.test_attachments.PictureListTests.test_every_number_gives_exactly_its_own_file_from_both_places",
+          "tests.test_attachments.PictureListTests.test_missing_numbers_and_shrunk_pictures_are_said_and_nothing_replaces_them",
+          "tests.test_attachments.PictureListTests.test_older_messages_get_numbers_too_and_cut_words_keep_them",
+          "tests.test_attachments.PictureListTests.test_take_how_only_when_the_conversation_has_numbered_pictures",
+          "tests.test_attachments.PictureListTests.test_the_conversation_numbers_each_picture_in_the_order_it_is_taken",
+          "tests.test_attachments.PictureListTests.test_the_request_is_read_by_number_only",
+          "tests.test_attachments.PictureListTests.test_the_users_pictures_go_with_their_next_message_only",
+          "tests.test_attachments.PictureListTests.test_the_window_still_reads_the_stored_lines",
+          "tests.test_attachments.PictureListTests.test_two_pictures_in_one_message_the_second_is_dash_two",
+          "tests.test_attachments.ReadTests.test_a_clipboard_bitmap_becomes_a_valid_png",
+          "tests.test_attachments.ReadTests.test_images_png_and_jpg_only",
+          "tests.test_attachments.ReadTests.test_limits",
+          "tests.test_attachments.ReadTests.test_text_in_utf8_and_gbk",
+          "tests.test_attachments.ReadTests.test_unsupported_and_too_long",
+          "tests.test_attachments.ReadTests.test_word_keeps_paragraphs",
+          "tests.test_attachments.ReadTests.test_zip_includes_readable_text_and_refuses_tricks",
+          "tests.test_attachments.ShownPicturesTests.test_reply_shows_project_pictures_and_the_block_stays_hidden",
+          "tests.test_attachments.ShownPicturesTests.test_take_shown_keeps_only_real_pictures_inside_the_project",
+          "tests.test_attachments.TidyImagesTests.test_members_pictures_and_failures_are_left_alone",
+          "tests.test_attachments.TidyImagesTests.test_old_pasted_pictures_shrink_once_and_still_open",
+          "tests.test_attachments.TidyImagesTests.test_real_shrink_is_512_and_gallery_stays_192"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_testjobs"
+      ],
+      "ok": false,
+      "retry": false,
+      "counts": {
+        "failures": 1,
+        "ran": 17
+      },
+      "detail": {
+        "ids": [
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_development_test_child_uses_official_runtime_not_old_source_runtime",
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_fake_cli_selects_all_nine_consumers_and_never_reuses_a_full_receipt",
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_runtime_and_localappdata_are_both_part_of_environment_identity",
+          "tests.test_testjobs.QueueTests.test_exception_releases_slot",
+          "tests.test_testjobs.QueueTests.test_execution_and_waiting_clocks_are_recorded_separately",
+          "tests.test_testjobs.QueueTests.test_guardian_crash_fails_closed_instead_of_reclaiming_unconfirmed_children",
+          "tests.test_testjobs.QueueTests.test_killed_executor_drains_children_and_grandchildren_before_next_admission",
+          "tests.test_testjobs.QueueTests.test_killed_owner_does_not_leave_a_stale_slot",
+          "tests.test_testjobs.QueueTests.test_killed_waiter_does_not_leave_a_guarded_stale_ticket",
+          "tests.test_testjobs.QueueTests.test_machine_queue_is_independent_of_isolated_temp_and_localappdata",
+          "tests.test_testjobs.QueueTests.test_nested_verified_process_keeps_admission_even_with_a_sanitized_environment",
+          "tests.test_testjobs.QueueTests.test_next_admission_waits_until_job_empty_confirmation_has_returned",
+          "tests.test_testjobs.QueueTests.test_only_actual_full_suite_enters_queue_tiny_nested_fixtures_do_not",
+          "tests.test_testjobs.QueueTests.test_publish_panel_receives_and_clears_queue_rank_without_replacing_owner",
+          "tests.test_testjobs.QueueTests.test_publishing_wait_longer_than_timeout_does_not_spend_execution_budget",
+          "tests.test_testjobs.QueueTests.test_test_timeout_terminates_the_whole_child_tree",
+          "tests.test_testjobs.QueueTests.test_three_processes_share_one_slot_and_report_fifo_rank_despite_different_localappdata"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_draw"
+      ],
+      "ok": true,
+      "retry": false,
+      "counts": {
+        "ran": 15
+      },
+      "detail": {
+        "ids": [
+          "test_attachments.ChatTests.test_a_video_keeps_only_its_frames_which_shrink_like_pictures",
+          "test_attachments.ChatTests.test_ffmpeg_is_found_in_leswis_vendor_folder_then_on_path_else_explained",
+          "test_attachments.ChatTests.test_files_reach_the_prompt_images_reach_the_member_names_reach_the_record",
+          "test_attachments.ChatTests.test_real_video_frames_reach_invited_members",
+          "test_attachments.ChatTests.test_video_failures_and_combined_image_limit",
+          "tests.test_draw.ChatTests.test_a_drawing_round_keeps_the_picture_with_the_reply",
+          "tests.test_draw.ChatTests.test_drawing_words_alone_start_no_drawing",
+          "tests.test_draw.ChatTests.test_the_window_shows_reuses_and_serves_pictures",
+          "tests.test_draw.EngineTests.test_gpt_draws_on_the_website_when_chosen_with_only_the_request",
+          "tests.test_draw.RuleTests.test_codex_draws_in_its_restricted_sandbox_with_image_generation",
+          "tests.test_draw.RuleTests.test_concurrent_cli_calls_take_only_their_own_thread_pictures",
+          "tests.test_draw.RuleTests.test_pictures_are_collected_from_the_drawing_folder",
+          "tests.test_draw.RuleTests.test_pictures_are_taken_from_codexs_own_folder_and_its_copy_removed",
+          "tests.test_draw.SeveralAtOnceTests.test_how_many",
+          "tests.test_draw.SeveralAtOnceTests.test_they_really_run_at_the_same_time_with_a_short_prompt"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_prelight_timing"
+      ],
+      "ok": true,
+      "retry": false,
+      "counts": {
+        "ran": 6
+      },
+      "detail": {
+        "ids": [
+          "tests.test_prelight_timing.PrelightTimingTests.test_failure_and_stop_signal_are_not_successful_retrievals",
+          "tests.test_prelight_timing.PrelightTimingTests.test_log_write_failure_does_not_break_the_round",
+          "tests.test_prelight_timing.PrelightTimingTests.test_mismatched_event_never_uses_the_shared_last_timing",
+          "tests.test_prelight_timing.PrelightTimingTests.test_one_append_per_round_shared_request_and_cumulative_points",
+          "tests.test_prelight_timing.PrelightTimingTests.test_timeout_stays_unfinished_after_late_completion",
+          "tests.test_prelight_timing.PrelightTimingTests.test_wait_uses_the_returned_event_when_the_lane_is_replaced"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_yard_edge_cleanup"
+      ],
+      "ok": false,
+      "retry": false,
+      "counts": {
+        "failures": 1,
+        "ran": 3
+      },
+      "detail": {
+        "ids": [
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_a_failed_cleanup_is_reported_and_the_tree_still_ends",
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_child_holding_the_pipe_goes_after_its_parent_has_exited",
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_run_edge_keeps_the_timeout_diagnosis_when_cleanup_fails"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_testjobs"
+      ],
+      "ok": true,
+      "retry": true,
+      "counts": {
+        "ran": 17
+      },
+      "detail": {
+        "ids": [
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_development_test_child_uses_official_runtime_not_old_source_runtime",
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_fake_cli_selects_all_nine_consumers_and_never_reuses_a_full_receipt",
+          "tests.test_testjobs.EnvironmentAndImpactTests.test_runtime_and_localappdata_are_both_part_of_environment_identity",
+          "tests.test_testjobs.QueueTests.test_exception_releases_slot",
+          "tests.test_testjobs.QueueTests.test_execution_and_waiting_clocks_are_recorded_separately",
+          "tests.test_testjobs.QueueTests.test_guardian_crash_fails_closed_instead_of_reclaiming_unconfirmed_children",
+          "tests.test_testjobs.QueueTests.test_killed_executor_drains_children_and_grandchildren_before_next_admission",
+          "tests.test_testjobs.QueueTests.test_killed_owner_does_not_leave_a_stale_slot",
+          "tests.test_testjobs.QueueTests.test_killed_waiter_does_not_leave_a_guarded_stale_ticket",
+          "tests.test_testjobs.QueueTests.test_machine_queue_is_independent_of_isolated_temp_and_localappdata",
+          "tests.test_testjobs.QueueTests.test_nested_verified_process_keeps_admission_even_with_a_sanitized_environment",
+          "tests.test_testjobs.QueueTests.test_next_admission_waits_until_job_empty_confirmation_has_returned",
+          "tests.test_testjobs.QueueTests.test_only_actual_full_suite_enters_queue_tiny_nested_fixtures_do_not",
+          "tests.test_testjobs.QueueTests.test_publish_panel_receives_and_clears_queue_rank_without_replacing_owner",
+          "tests.test_testjobs.QueueTests.test_publishing_wait_longer_than_timeout_does_not_spend_execution_budget",
+          "tests.test_testjobs.QueueTests.test_test_timeout_terminates_the_whole_child_tree",
+          "tests.test_testjobs.QueueTests.test_three_processes_share_one_slot_and_report_fifo_rank_despite_different_localappdata"
+        ],
+        "skipped": []
+      }
+    },
+    {
+      "names": [
+        "tests.test_yard_edge_cleanup"
+      ],
+      "ok": true,
+      "retry": true,
+      "counts": {
+        "ran": 3
+      },
+      "detail": {
+        "ids": [
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_a_failed_cleanup_is_reported_and_the_tree_still_ends",
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_child_holding_the_pipe_goes_after_its_parent_has_exited",
+          "tests.test_yard_edge_cleanup.EdgeCleanupTests.test_run_edge_keeps_the_timeout_diagnosis_when_cleanup_fails"
+        ],
+        "skipped": []
+      }
+    }
+  ]
+}

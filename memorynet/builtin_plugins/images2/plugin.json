@@ -1,0 +1,11 @@
+{
+ "id": "images2",
+ "name": "Codex 画图（Images 2）",
+ "type": "capability",
+ "capability": "draw",
+ "member": "codex",
+ "description": "Codex 用 OpenAI 的 Images 2（gpt-image-2）画图，走用户的订阅，不用 API。",
+ "costs": true,
+ "touches": ["请 Codex 画图，用你订阅里的额度", "画好的图存进画廊"],
+ "network": true
+}

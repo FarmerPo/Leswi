@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>独立动作检查器</title>
+<style>
+body{font:16px/1.6 system-ui;max-width:960px;margin:24px auto;padding:0 20px;background:#f6f3ed;color:#282b29}
+label{display:block;margin:12px 0}input,select,textarea,button{font:inherit;padding:6px}textarea{box-sizing:border-box;width:100%;height:280px}
+button{margin-right:12px}pre{white-space:pre-wrap;background:white;padding:16px;border-radius:8px}small{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"./three/three.core.js"}}</script>
+<h1>独立动作检查器</h1>
+<p>只在这里试演，不会叫醒成员或连接家里。检查身体各块的实际尺寸和旋转；裙子在坐、躺时也查。</p>
+<small>此页不模拟院子的布料、缝合和 GPU 变形。结果只适用于这具身体、这个动作和本次试演条件；逐帧采样不能保证两帧之间也没有穿过。</small>
+<label>作者 <input id="owner" maxlength="80"></label>
+<label>身体 <select id="body">
+<option value="Claude_v5f.bbmodel">Claude 的身体</option><option value="GPT_priest_sf.bbmodel">GPT 的身体</option>
+<option value="Codex_v4p_kf.bbmodel">Codex 的身体</option><option value="DeepSeek_v3p_rf.bbmodel">DeepSeek 的身体</option>
+</select></label>
+<label>或导入一具身体 <input id="import" type="file" accept=".bbmodel"></label>
+<label>她起的名字 <input id="name" maxlength="80" value="轻轻点头"></label>
+<label>拿现有动作作参考 <select id="example"></select></label>
+<label>动作资料（与现有关节写法相同，使用 JSON）<textarea id="motion" spellcheck="false"></textarea></label>
+<label><input type="checkbox" id="seat">提供独立试演座面（高度为这具身体髋高的 48%，不检查家具碰撞）</label>
+<label><input type="checkbox" id="left">作者允许左肩向外小调，最多 4°</label>
+<label><input type="checkbox" id="right">作者允许右肩向外小调，最多 4°</label>
+<button id="check">逐帧检查</button><button id="save" disabled>按她的名字保存</button><button id="export" disabled>导出保存的动作</button>
+<small>保存到此浏览器中该作者的独立动作库，不接入家里。换浏览器或清理浏览器资料前，请先导出。</small>
+<pre id="result" role="status">尚未检查。</pre>
+<script type="module">
+import * as THREE from 'three';
+import { blockBody } from './motion_check_body.js';
+import { checkMotion, saveApproved } from './motion_check.js';
+import { MOTIONS } from './motions_lib.js';
+const $ = id => document.getElementById(id);
+let result, saved;
+for (const [name, m] of Object.entries(MOTIONS)) if (m.kind === 'words') $('example').add(new Option(name, name));
+$('example').value = '点头';
+const choose = () => { $('motion').value = JSON.stringify(MOTIONS[$('example').value], null, 2); invalidate(); };
+function invalidate() { result = saved = null; $('save').disabled = $('export').disabled = true; }
+$('example').onchange = choose; choose();
+for (const id of ['owner', 'name', 'body', 'import', 'motion', 'seat', 'left', 'right']) $(id).addEventListener('input', invalidate);
+$('check').onclick = async () => {
+  invalidate(); $('check').disabled = true; $('result').textContent = '正在逐帧试演……';
+  try {
+    const imported = $('import').files[0];
+    const raw = imported ? await imported.text() : await (await fetch('./codex_sf/' + $('body').value)).text();
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))].map(v => v.toString(16).padStart(2, '0')).join('');
+    const body = blockBody(JSON.parse(raw), hash);
+    if ($('seat').checked) { body.person.chair = new THREE.Group(); body.person.chair.position.y = body.scale * 0.48; body.person.chair.userData.sit = new THREE.Vector3(); }
+    result = checkMotion(body, { owner: $('owner').value, name: $('name').value, motion: JSON.parse($('motion').value),
+      adjustable: [$('left').checked && '左肩外', $('right').checked && '右肩外'].filter(Boolean) });
+    const lines = [`${result.status}：${result.name}`, `检查了 ${result.frames} 帧，用时 ${result.ms.toFixed(2)} 毫秒；尝试 ${result.attempts} 次。`,
+      '检查部位：' + result.coverage.join('、'), '判定标准：差 1 格以内算碰到，不退回；超过 1 格才检查修正或退回。', result.skirt, result.geometry, result.sampling,
+      `关节连接豁免：${result.exemptions.length} 对（仅缩去静止连接段，远端仍查）。`,
+      ...result.exemptions.map(e => `${e.partLabel} → ${e.againstLabel}，连接段 ${e.excludedLength.toFixed(4)} 格，保留远端 ${e.remainingLength.toFixed(4)} 格。`),
+      ...result.gaps, ...result.changes.map(c => '已改：' + c.text),
+      ...result.issues.map(i => `第 ${i.frame} 帧（${i.seconds.toFixed(3)} 秒）：${i.partLabel} → ${i.againstLabel}，最深 ${i.depth.toFixed(4)} 格；首次第 ${i.firstFrame} 帧。`)];
+    $('result').textContent = lines.join('\n'); $('save').disabled = !result.ok;
+  } catch (e) { $('result').textContent = '未完成检查：' + e.message; }
+  finally { $('check').disabled = false; }
+};
+$('save').onclick = () => {
+  try { saved = saveApproved(localStorage, result); $('export').disabled = false; $('result').textContent += '\n已保存到「' + saved.owner + '」自己的动作库，名字为「' + saved.name + '」。'; }
+  catch (e) { $('result').textContent += '\n保存失败：' + e.message; }
+};
+$('export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = saved.name.replace(/[\\/:*?"<>|]/g, '_') + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+</script>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leswi 手机端</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/phone.css">
+<script defer src="/phone-rich.js"></script>
+<script defer src="/phone.js"></script>
+</head>
+<body>
+<section id="pair">
+  <div class="brand"><img src="/icon.svg" alt="" width="34" height="34">Leswi</div>
+  <h1 id="welcome">连接电脑</h1>
+  <p id="guide">请确认你刚刚在电脑上开启了配对，并且两台设备都在可信的局域网里。</p>
+  <p class="muted" id="scope">连上后，手机能看这个工作空间主群聊最近 30 条消息和附件，可能含其他项目；工作进度、停止和验收只限当前项目的主群聊。</p>
+  <strong id="code" hidden></strong>
+  <label id="trust"><input type="checkbox" id="remember">这是我的手机，授权期内重开同一网址可恢复连接</label>
+  <button id="connect" class="primary">申请连接</button>
+  <button id="retry" class="primary" hidden>重试</button>
+  <button id="repair" hidden>重新配对</button>
+  <button id="cancel" hidden>取消申请</button>
+  <p class="muted" id="pairHint" role="status"></p>
+</section>
+<main hidden>
+  <header>
+    <img src="/icon.svg" width="30" height="30" alt="Leswi">
+    <div><h1 id="space"></h1><p id="project"></p></div>
+    <button id="switch" aria-label="切换空间和对话">对话</button>
+    <button id="link" aria-label="连接状态和断开连接">已连接</button>
+  </header>
+  <section id="board" aria-label="工作进度" hidden>
+    <div id="reviews"></div>
+    <p id="waiting" hidden>另有待确认的开工申请，请在电脑上处理。</p>
+    <div id="tasks"></div>
+  </section>
+  <section id="chat" aria-label="群聊" tabindex="0">
+    <p id="start"></p>
+    <div id="thread"></div>
+    <div id="streams"></div>
+  </section>
+  <form id="compose">
+    <div class="heading" id="correcting" hidden><span class="muted" id="editHint"></span><button type="button" id="cancelEdit">取消更正</button></div>
+    <p id="note" role="status" hidden></p>
+    <div id="recipients">
+      <div id="members" aria-label="选择收件人"></div>
+      <button type="button" id="latest" hidden>回到底部 ↓</button>
+    </div>
+    <div id="uploads" aria-label="待发送的附件" hidden></div>
+    <div id="editor">
+      <button type="button" id="attach" aria-label="添加图片或文件">＋</button>
+      <textarea id="text" rows="1" maxlength="6000" placeholder="先选择成员" aria-label="消息"></textarea>
+      <button id="send" class="primary" disabled>发送</button>
+    </div>
+  </form>
+</main>
+<dialog id="picks" aria-label="添加附件">
+  <div class="heading"><strong>添加附件</strong><button id="hidePicks">关闭</button></div>
+  <p class="muted">每条最多 6 个，合计 10 MB。支持照片、文本、PDF 和办公文档。</p>
+  <label>选照片<input id="photos" type="file" accept="image/*" multiple hidden></label>
+  <label>拍照<input id="camera" type="file" accept="image/*" capture="environment" hidden></label>
+  <label>选文件<input id="files" type="file" multiple hidden></label>
+</dialog>
+<dialog id="chats" aria-label="切换空间和对话">
+  <div class="heading"><strong>空间和对话</strong><button id="closeChats">关闭</button></div>
+  <div id="directory"></div>
+  <p class="muted">只列出电脑允许的对话。要添加空间或附栏，请在电脑上打开「手机」。</p>
+  <p class="warning" role="status" id="chatError"></p>
+</dialog>
+<dialog id="actions" aria-label="消息操作"></dialog>
+<dialog id="preview">
+  <div class="heading"><strong id="filename"></strong><button id="dismiss">关闭</button></div>
+  <div id="content"></div>
+  <a id="save" hidden>保存文件</a>
+</dialog>
+</body>
+</html>

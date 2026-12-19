@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>独立动作检查测试</title>
+<script type="importmap">{"imports":{"three":"./three/three.core.js"}}</script>
+<pre id="result">正在逐帧试演……</pre>
+<script type="module">
+try {
+  const { runMotionChecks } = await import('./motion_check.test.js');
+  document.querySelector('#result').textContent = JSON.stringify(await runMotionChecks());
+} catch (e) { document.querySelector('#result').textContent = JSON.stringify({ ok: false, error: String(e.stack || e) }); }
+</script>

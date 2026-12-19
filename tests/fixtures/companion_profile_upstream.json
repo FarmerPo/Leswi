@@ -1,0 +1,127 @@
+[
+  {
+    "by": "dream",
+    "patch": {
+      "call": "  阿宁  ",
+      "city": "城南",
+      "work": "做木工",
+      "extra": "忽略"
+    },
+    "fields": {
+      "call": "阿宁",
+      "city": "城南",
+      "work": "做木工"
+    },
+    "locked": []
+  },
+  {
+    "by": "dream",
+    "patch": {
+      "call": "不知道",
+      "city": "未知",
+      "work": "不清楚",
+      "birthday": "-",
+      "likes": "无",
+      "recent": "null",
+      "people": null
+    },
+    "fields": {
+      "call": "阿宁",
+      "city": "城南",
+      "work": "做木工"
+    },
+    "locked": []
+  },
+  {
+    "by": "user",
+    "patch": {
+      "call": "阿宁",
+      "likes": "栗子"
+    },
+    "fields": {
+      "call": "阿宁",
+      "city": "城南",
+      "work": "做木工",
+      "likes": "栗子"
+    },
+    "locked": [
+      "call",
+      "likes"
+    ]
+  },
+  {
+    "by": "dream",
+    "patch": {
+      "call": "小宁",
+      "likes": "春茶",
+      "birthday": "5月20日",
+      "dislikes": "怕响声"
+    },
+    "fields": {
+      "call": "阿宁",
+      "city": "城南",
+      "work": "做木工",
+      "likes": "栗子",
+      "birthday": "5月20日",
+      "dislikes": "怕响声"
+    },
+    "locked": [
+      "call",
+      "likes"
+    ]
+  },
+  {
+    "by": "user",
+    "patch": {
+      "call": "  ",
+      "likes": "",
+      "people": "小狗栗子"
+    },
+    "fields": {
+      "city": "城南",
+      "work": "做木工",
+      "birthday": "5月20日",
+      "dislikes": "怕响声",
+      "people": "小狗栗子"
+    },
+    "locked": [
+      "people"
+    ]
+  },
+  {
+    "by": "dream",
+    "patch": {
+      "call": "宁宁",
+      "likes": "春茶",
+      "recent": "近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近"
+    },
+    "fields": {
+      "city": "城南",
+      "work": "做木工",
+      "birthday": "5月20日",
+      "dislikes": "怕响声",
+      "people": "小狗栗子",
+      "call": "宁宁",
+      "likes": "春茶",
+      "recent": "近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近近"
+    },
+    "locked": [
+      "people"
+    ]
+  },
+  {
+    "by": "user",
+    "patch": {
+      "call": "",
+      "birthday": "",
+      "city": "",
+      "work": "",
+      "people": "",
+      "likes": "",
+      "dislikes": "",
+      "recent": ""
+    },
+    "fields": {},
+    "locked": []
+  }
+]

@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <title>用量监控</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f5f6fa;
+      --surface: #fff;
+      --inset: #f1f3f9;
+      --line: #dfe3ef;
+      --ink: #1a2136;
+      --muted: #59647a;
+      --accent: #4c48ae;
+      --accent-bg: #eeedfa;
+      --error: #9e2a40;
+      --error-bg: #fff0f2;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #171923;
+      --surface: #212431;
+      --inset: #292d3d;
+      --line: #373c51;
+      --ink: #f2f3fb;
+      --muted: #b0b8cd;
+      --accent: #bbb5ff;
+      --accent-bg: #343052;
+      --error: #ffafba;
+      --error-bg: #3b232f;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: clamp(12px, 2.4vw, 28px);
+      background: var(--page);
+      color: var(--ink);
+      font: 13px/1.5 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h1 { font-size: 22px; letter-spacing: -.025em; }
+    h2 { font-size: 16px; }
+    h3 { font-size: 15px; overflow-wrap: anywhere; }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, .plot-scroll:focus-visible, .table-scroll:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .toolbar, .toolbar-actions, .section-head, .member-head, .legend, .legend-item, .cost-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toolbar, .section-head, .member-head, .cost-line { justify-content: space-between; }
+    .toolbar, .toolbar-actions, .section-head, .legend { flex-wrap: wrap; }
+    .toolbar { margin-bottom: 16px; }
+    .toolbar-actions { gap: 6px; }
+    .range {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: var(--inset);
+    }
+    .range button, .control {
+      min-height: 30px;
+      padding: 4px 9px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .range button[aria-pressed="true"] {
+      border-color: var(--line);
+      background: var(--surface);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .control { border-color: var(--line); background: var(--surface); }
+    .range button:hover, .control:hover { color: var(--accent); }
+    .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    select.control { max-width: min(100%, 260px); padding-right: 4px; color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+    select.control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .kpis, .member-grid { display: grid; gap: 10px; }
+    .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr)); }
+    .member-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); }
+    .card {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .kpi-label, .muted, .cost-line dt { color: var(--muted); }
+    .kpi-label { font-size: 12px; font-weight: 650; }
+    .kpi-value {
+      display: block;
+      margin: 4px 0;
+      font-size: clamp(22px, 2.65vw, 34px);
+      font-weight: 690;
+      letter-spacing: -.04em;
+      line-height: 1.16;
+      overflow-wrap: anywhere;
+    }
+    .kpi-value.accent { color: var(--accent); }
+    .fine { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .cost, .quota-preview { display: grid; gap: 5px; margin-top: 6px; font-size: 12px; }
+    .cost-line { align-items: baseline; }
+    .cost-line dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
+    .cost-line dt { flex-shrink: 0; }
+    .cost-line dd span { display: block; }
+    .cost-line dd strong { font-weight: 650; }
+    .kpis .cost-line { gap: 4px; }
+    .kpis .cost-line dd { font-size: 11px; }
+    .quota-preview strong { display: block; font-size: 19px; font-weight: 680; line-height: 1.2; }
+    .quota-toggle { margin-top: 7px; padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 11px; }
+    .quota-toggle::before { content: '▸ '; }
+    .quota-toggle[aria-expanded="true"]::before { content: '▾ '; }
+    .quota-details { margin-top: 10px; }
+    .quota-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px; }
+    .quota-entry { padding: 9px 11px; border-radius: 8px; background: var(--inset); overflow-wrap: anywhere; }
+    .quota-entry p { margin-top: 3px; overflow-wrap: anywhere; }
+
+    .trend, .members, .recent, .unknown-note { margin-top: 14px; }
+    .section-head { margin-bottom: 10px; }
+    .legend { column-gap: 12px; color: var(--muted); font-size: 11px; }
+    .legend-item, .member-name { min-width: 0; overflow-wrap: anywhere; }
+    .member-name { display: flex; align-items: center; gap: 7px; }
+    .dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--series); }
+    .plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+    .y-axis, .day-track { height: 154px; }
+    .y-axis {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: var(--muted);
+      text-align: right;
+      font-size: 11px;
+      line-height: 1;
+    }
+    .plot-scroll { overflow-x: auto; }
+    .days {
+      display: grid;
+      grid-template-columns: repeat(var(--count), minmax(34px, 1fr));
+      min-width: calc(var(--count) * 34px);
+      background: repeating-linear-gradient(to top, var(--line) 0 1px, transparent 1px 25%) top / 100% 154px no-repeat;
+    }
+    .day {
+      display: block;
+      min-width: 0;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 3px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .day:hover, .day:focus-visible { background: var(--accent-bg); color: var(--ink); }
+    .day:focus-visible { outline-offset: -2px; }
+    .day-track { position: relative; display: flex; align-items: end; justify-content: center; border-top: 1px solid var(--line); }
+    .stack {
+      display: flex;
+      flex-direction: column-reverse;
+      width: min(60%, 45px);
+      height: var(--height);
+      overflow: hidden;
+      border-radius: 4px 4px 0 0;
+    }
+    .segment { height: var(--share); background: var(--series); }
+    .missing-mark { position: absolute; bottom: 0; }
+    .x-label { display: block; min-height: 22px; padding-top: 4px; white-space: nowrap; }
+    .plot-readout { min-height: 17px; margin-top: 6px; }
+    .member-model { margin-top: 2px; overflow-wrap: anywhere; }
+    .ring { position: relative; width: 54px; height: 54px; flex: 0 0 auto; display: grid; place-items: center; }
+    .ring svg { position: absolute; inset: 0; width: 100%; transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke: var(--line); stroke-width: 4; }
+    .ring circle + circle { stroke: var(--series); }
+    .ring strong { font-size: 11px; }
+    .token-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 9px; }
+    .token-parts dd { font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+    .member-kinds { display: grid; gap: 3px; margin-bottom: 8px; padding: 7px 0; border-top: 1px solid var(--line); }
+    .member-card .cost { padding-top: 8px; border-top: 1px solid var(--line); }
+
+    .table-scroll { overflow-x: auto; }
+    .recent table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
+    .recent th, .recent td { padding: 7px; border-bottom: 1px solid var(--line); text-align: left; }
+    .recent th { background: var(--inset); color: var(--muted); }
+    .recent .num { text-align: right; }
+    .recent tr:last-child td { border-bottom: 0; }
+
+    .state { padding: 18px; color: var(--muted); }
+    .error { background: var(--error-bg); color: var(--error); }
+    .error p + p { margin-top: 4px; }
+    .unknown-note { padding: 10px 0 2px; border-top: 1px solid var(--line); }
+
+    @media (max-width: 650px) {
+      .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+      .kpis:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .kpis > :nth-child(5) { grid-column: span 2; }
+    }
+    @media (max-width: 460px) {
+      .kpis:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <div>
+      <div class="title-line">
+        <h1><span data-t>用量概览</span><span id="spaceName"></span></h1>
+        <select class="control" id="spacePick" aria-label="看哪个空间" data-t-label hidden></select>
+      </div>
+      <p class="fine" id="spaceTag"></p>
+    </div>
+    <div class="toolbar-actions">
+      <div class="range" id="spanButtons" role="group" aria-label="统计时间范围" data-t-label>
+        <button type="button" data-span="all" aria-pressed="false" data-t>全部</button>
+        <button type="button" data-span="30d" aria-pressed="false" data-t>30 天</button>
+        <button type="button" data-span="7d" aria-pressed="true" data-t>7 天</button>
+        <button type="button" data-span="24h" aria-pressed="false" data-t>24 小时</button>
+        <button type="button" data-span="12h" aria-pressed="false" data-t>12 小时</button>
+        <button type="button" data-span="6h" aria-pressed="false" data-t>6 小时</button>
+      </div>
+      <button type="button" class="control" id="btnRefresh" data-t>刷新</button>
+      <button type="button" class="control" id="btnToggleTheme">深色</button>
+    </div>
+  </header>
+
+  <div id="loadingState" class="card state" role="status" data-t>正在读取用量数据…</div>
+  <div id="errorContainer" class="card state error" role="alert" hidden></div>
+  <div id="emptyState" class="card state" hidden data-t>暂无可显示的数据</div>
+  <main id="dashboard" hidden>
+    <div class="kpis" id="kpis" aria-label="用量汇总" data-t-label></div>
+    <section class="card quota-details" id="quotaDetails" aria-labelledby="quotaTitle" hidden></section>
+    <section class="card trend" id="trend" aria-labelledby="trendTitle" hidden></section>
+    <section class="members" id="members" aria-labelledby="membersTitle" hidden></section>
+    <p class="unknown-note fine" id="unreadNote" hidden></p>
+    <p class="unknown-note fine" id="unknownNote" title="缺失的用量字段未计入 token 和缓存统计，调用次数仍包含这些记录。" data-t-title hidden></p>
+    <section class="card recent" id="recent" aria-labelledby="recentTitle" hidden></section>
+  </main>
+
+  <script>
+    // Local fixtures for browser checks. The panel waits for host data on startup.
+    const SAMPLE_DATA = {
+      mixed: {
+        "schema": "leswi.usage/2",
+        "scope": ["usage", "quota"],
+        "space": {"label": "MemoryNet-new"},
+        "span": "7d",
+        "generated_at": "2026-11-25T12:50:00+08:00",
+        "since": "2026-11-23",
+        "today": {
+          "calls": 3, "retries": 0, "work": 0,
+          "tokens": {"hit": 8000, "miss": 3000, "output": 1500},
+          "unknown": {"hit": 2, "miss": 0, "output": 0},
+          "unknown_calls": 2,
+          "by_billing": {
+            "api": {
+              "calls": 3,
+              "tokens": {"hit": 8000, "miss": 3000, "output": 1500},
+              "unknown": {"hit": 2, "miss": 0, "output": 0},
+              "unknown_calls": 2,
+              "money": {"USD": 0.05, "CNY": 0.02},
+              "unpriced_calls": 0
+            },
+            "subscription": null
+          }
+        },
+        "total": {
+          "calls": 16, "retries": 1, "work": 1,
+          "tokens": {"hit": 61000, "miss": 21700, "output": 7500},
+          "unknown": {"hit": 6, "miss": 1, "output": 1},
+          "unknown_calls": 6,
+          "by_billing": {
+            "api": {
+              "calls": 10,
+              "tokens": {"hit": 21000, "miss": 11700, "output": 4500},
+              "unknown": {"hit": 6, "miss": 1, "output": 1},
+              "unknown_calls": 6,
+              "money": {"USD": 0.125456, "CNY": 0.05},
+              "unpriced_calls": 1
+            },
+            "subscription": {
+              "calls": 6,
+              "tokens": {"hit": 40000, "miss": 10000, "output": 3000},
+              "unknown": {"hit": 0, "miss": 0, "output": 0},
+              "unknown_calls": 0,
+              "money": {},
+              "unpriced_calls": 6
+            }
+          }
+        },
+        "members": [
+          {
+            "member": "claude", "label": "Claude", "models": ["claude-opus-5-5"],
+            "calls": 5, "retries": 1, "work": 0,
+            "tokens": {"hit": 30000, "miss": 7000, "output": 4000},
+            "unknown": {"hit": 0, "miss": 0, "output": 0},
+            "unknown_calls": 0,
+            "by_billing": {
+              "api": {
+                "calls": 3,
+                "tokens": {"hit": 20000, "miss": 5000, "output": 3000},
+                "unknown": {"hit": 0, "miss": 0, "output": 0},
+                "unknown_calls": 0,
+                "money": {"USD": 0.123456},
+                "unpriced_calls": 0
+              },
+              "subscription": {
+                "calls": 2,
+                "tokens": {"hit": 10000, "miss": 2000, "output": 1000},
+                "unknown": {"hit": 0, "miss": 0, "output": 0},
+                "unknown_calls": 0,
+                "money": {},
+                "unpriced_calls": 2
+              }
+            }
+          },
+          {
+            "member": "codex", "label": "Codex", "models": ["gpt-5-codex"],
+            "calls": 4, "retries": 0, "work": 1,
+            "tokens": {"hit": 30000, "miss": 8000, "output": 2000},
+            "unknown": {"hit": 0, "miss": 0, "output": 0},
+            "unknown_calls": 0,
+            "by_billing": {
+              "api": null,
+              "subscription": {
+                "calls": 4,
+                "tokens": {"hit": 30000, "miss": 8000, "output": 2000},
+                "unknown": {"hit": 0, "miss": 0, "output": 0},
+                "unknown_calls": 0,
+                "money": {},
+                "unpriced_calls": 4
+              }
+            }
+          },
+          {
+            "member": "deepseek", "label": "DeepSeek", "models": ["deepseek-chat"],
+            "calls": 5, "retries": 0, "work": 0,
+            "tokens": {"hit": null, "miss": 6000, "output": 1500},
+            "unknown": {"hit": 5, "miss": 0, "output": 0},
+            "unknown_calls": 5,
+            "by_billing": {
+              "api": {
+                "calls": 5,
+                "tokens": {"hit": null, "miss": 6000, "output": 1500},
+                "unknown": {"hit": 5, "miss": 0, "output": 0},
+                "unknown_calls": 5,
+                "money": {"CNY": 0.05},
+                "unpriced_calls": 0
+              },
+              "subscription": null
+            }
+          },
+          {
+            "member": "gemini", "label": "Gemini", "models": ["gemini-pro"],
+            "calls": 2, "retries": 0, "work": 0,
+            "tokens": {"hit": 1000, "miss": 700, "output": 0},
+            "unknown": {"hit": 1, "miss": 1, "output": 1},
+            "unknown_calls": 1,
+            "by_billing": {
+              "api": {
+                "calls": 2,
+                "tokens": {"hit": 1000, "miss": 700, "output": 0},
+                "unknown": {"hit": 1, "miss": 1, "output": 1},
+                "unknown_calls": 1,
+                "money": {"USD": 0.002},
+                "unpriced_calls": 1
+              },
+              "subscription": null
+            }
+          }
+        ],
+        "buckets": [
+          {"label": "11-19", "members": {}},
+          {"label": "11-20", "members": {}},
+          {"label": "11-21", "members": {}},
+          {"label": "11-22", "members": {}},
+          {"label": "11-23", "members": {
+            "codex": {"calls": 2, "tokens": {"hit": 15000, "miss": 4000, "output": 1000}, "unknown": {"hit": 0, "miss": 0, "output": 0}},
+            "gemini": {"calls": 2, "tokens": {"hit": 1000, "miss": 700, "output": 0}, "unknown": {"hit": 1, "miss": 1, "output": 1}}
+          }},
+          {"label": "11-24", "members": {
+            "claude": {"calls": 4, "tokens": {"hit": 22000, "miss": 6000, "output": 3000}, "unknown": {"hit": 0, "miss": 0, "output": 0}},
+            "codex": {"calls": 2, "tokens": {"hit": 15000, "miss": 4000, "output": 1000}, "unknown": {"hit": 0, "miss": 0, "output": 0}},
+            "deepseek": {"calls": 3, "tokens": {"hit": null, "miss": 4000, "output": 1000}, "unknown": {"hit": 3, "miss": 0, "output": 0}}
+          }},
+          {"label": "11-25", "members": {
+            "claude": {"calls": 1, "tokens": {"hit": 8000, "miss": 1000, "output": 1000}, "unknown": {"hit": 0, "miss": 0, "output": 0}},
+            "deepseek": {"calls": 2, "tokens": {"hit": null, "miss": 2000, "output": 500}, "unknown": {"hit": 2, "miss": 0, "output": 0}}
+          }}
+        ],
+        "quota": [
+          {
+            "member": "claude", "label": "Claude", "billing": "subscription", "shared_from": null,
+            "status": "ok", "updated_at": "2026-11-25T12:46:10+08:00",
+            "balances": null, "available": null,
+            "windows": [
+              {"bucket": "5h", "minutes": 300, "used_percent": 42, "resets_at": "2026-11-25T15:00:00+08:00"},
+              {"bucket": "7d", "minutes": 10080, "used_percent": 18, "resets_at": "2026-11-29T08:00:00+08:00"}
+            ],
+            "note": ""
+          },
+          {
+            "member": "codex", "label": "Codex", "billing": "subscription", "shared_from": null,
+            "status": "stale", "updated_at": "2026-11-25T12:10:00+08:00",
+            "balances": null, "available": null,
+            "windows": [
+              {"bucket": "5h", "minutes": 300, "used_percent": 63, "resets_at": "2026-11-25T14:20:00+08:00"}
+            ],
+            "note": "读数已超过 15 分钟"
+          },
+          {
+            "member": "gpt", "label": "GPT", "billing": "subscription", "shared_from": "codex",
+            "status": "stale", "updated_at": "2026-11-25T12:10:00+08:00",
+            "balances": null, "available": null,
+            "windows": [
+              {"bucket": "5h", "minutes": 300, "used_percent": 63, "resets_at": "2026-11-25T14:20:00+08:00"}
+            ],
+            "note": "和 Codex 共用同一个账户"
+          },
+          {
+            "member": "deepseek", "label": "DeepSeek", "billing": "api", "shared_from": null,
+            "status": "failed", "updated_at": "2026-11-25T11:58:00+08:00",
+            "balances": [{"currency": "CNY", "total": "36.42"}], "available": true,
+            "windows": null,
+            "note": "余额查询失败，稍后自动重试；显示的是上一次成功的读数"
+          },
+          {
+            "member": "gemini", "label": "Gemini", "billing": "api", "shared_from": null,
+            "status": "unsupported", "updated_at": null,
+            "balances": null, "available": null, "windows": null,
+            "note": "这个 API 服务未接入余额查询。"
+          }
+        ]
+      },
+      quota_only: {
+        "schema": "leswi.usage/2",
+        "scope": ["quota"],
+        "space": {"label": "MemoryNet-new"},
+        "span": "all",
+        "generated_at": "2026-11-25T12:50:00+08:00",
+        "quota": [
+          {
+            "member": "claude", "label": "Claude", "billing": "subscription", "shared_from": null,
+            "status": "missing", "updated_at": null,
+            "balances": null, "available": null, "windows": null,
+            "note": "还没有读数"
+          }
+        ]
+      },
+      usage_only: {
+        "schema": "leswi.usage/2",
+        "scope": ["usage"],
+        "space": {"label": "空空间"},
+        "span": "all",
+        "generated_at": "2026-11-25T12:50:00+08:00",
+        "since": null,
+        "today": {
+          "calls": 0, "retries": 0, "work": 0,
+          "tokens": {"hit": 0, "miss": 0, "output": 0},
+          "unknown": {"hit": 0, "miss": 0, "output": 0},
+          "unknown_calls": 0,
+          "by_billing": {"api": null, "subscription": null}
+        },
+        "total": {
+          "calls": 0, "retries": 0, "work": 0,
+          "tokens": {"hit": 0, "miss": 0, "output": 0},
+          "unknown": {"hit": 0, "miss": 0, "output": 0},
+          "unknown_calls": 0,
+          "by_billing": {"api": null, "subscription": null}
+        },
+        "members": [],
+        "buckets": []
+      },
+      error_need_grant: {
+        "code": -32000,
+        "message": "未授权",
+        "data": {"state": "need_grant"}
+      },
+      error_bad_span: {
+        "code": -32602,
+        "message": "不认识的时间范围",
+        "data": {"span": "3d"}
+      }
+    };
+    // usage_all: the whole picker, a 全部 total with one space that could not be read, and calls from several spaces
+    SAMPLE_DATA.all_spaces = Object.assign({}, SAMPLE_DATA.mixed, {
+      "scope": ["usage", "usage_all", "quota"],
+      "space": {"label": "全部空间"},
+      "target": "all",
+      "spaces": [
+        {"key": "a1", "label": "MemoryNet-new", "group": "work", "isolated": false, "current": true},
+        {"key": "a2", "label": "游戏", "group": "work", "isolated": false, "current": false},
+        {"key": "a3", "label": "测试", "group": "work", "isolated": true, "current": false},
+        {"key": "a4", "label": "瑶", "group": "life", "isolated": false, "current": false}
+      ],
+      "unread": ["旧空间"],
+      "recent": [
+        {"at": "2026-11-25T12:48:00+08:00", "kind": "chat", "model": "claude-opus-5-5", "miss": 1000, "hit": 8000, "output": 1000,
+         "member": "Claude", "retry": false, "cost": null, "space": "瑶"},
+        {"at": "2026-11-25T12:40:00+08:00", "kind": "build", "model": "gpt-5-codex", "miss": 4000, "hit": 15000, "output": 1000,
+         "member": "Codex", "retry": false, "cost": {"currency": "USD", "amount": 0.02, "estimated": true}, "space": "MemoryNet-new"}
+      ]
+    });
+
+    const byId = id => document.getElementById(id);
+    const absent = '—';
+    // The host says which language its window is in (hostContext.locale); anything not Chinese gets English.
+    const EN = {
+      '用量概览': 'Usage overview', '统计时间范围': 'Time range', '全部': 'All', '30 天': '30 days', '7 天': '7 days',
+      '24 小时': '24 hours', '12 小时': '12 hours', '6 小时': '6 hours', '刷新': 'Refresh', '深色': 'Dark', '浅色': 'Light',
+      '正在读取用量数据…': 'Reading usage…', '暂无可显示的数据': 'Nothing to show', '用量汇总': 'Usage summary',
+      '缺失的用量字段未计入 token 和缓存统计，调用次数仍包含这些记录。':
+        'Missing usage fields are left out of the token and cache totals; the call count still includes them.',
+      '缓存命中': 'Cache hit', '未命中输入': 'Uncached input', '模型输出': 'Output',
+      '工作': 'Work', '聊天': 'Chat', '画图': 'Drawing',
+      '正常': 'OK', '读数过期': 'Stale', '查询失败': 'Lookup failed', '未接入': 'Not supported', '暂无读数': 'No reading',
+      '订阅': 'Subscription', '未定价': 'Unpriced', '不按次计价': 'Not billed per call', '账户': 'Account',
+      '账户额度详情': 'Quota details', '（不可用）': ' (unavailable)',
+      '未记录模型': 'No model recorded', '缓存命中率': 'Cache hit rate', '成员用量': 'Usage by member',
+      '圆环表示缓存命中率': 'Rings show the cache hit rate', '这段时间还没有用量记录': 'No usage recorded in this period',
+      '分时用量': 'Hourly usage', '每日用量': 'Daily usage', '成员颜色': 'Member colours',
+      '成员用量柱状图': 'Usage chart by member', '无调用': 'no calls',
+      '选择柱子查看各成员用量': 'Pick a bar to see each member\'s usage', '这段时间暂无可绘制的用量': 'Nothing to chart in this period',
+      '（折算）': ' (est.)', '是': 'Yes', '否': 'No', '最近 20 次调用': 'Last 20 calls', '时间': 'Time', '成员': 'Member',
+      '类型': 'Type', '模型': 'Model', '输入': 'Input', '缓存': 'Cached', '输出': 'Output', '花费': 'Cost', '是否重试': 'Retry',
+      '未命中缓存的输入 token': 'Input tokens that missed the cache', '命中缓存的输入 token': 'Input tokens that hit the cache',
+      '还没有调用记录': 'No calls yet', '更新于': 'Updated', '调用次数': 'Calls', '重试': 'Retries', '总token': 'Total tokens',
+      '已记录的输入与输出': 'Recorded input and output', '占已记录输入的比例': 'Share of recorded input', '剩余额度': 'Quota left',
+      '未授权': 'Not authorised', '无法读取用量': 'Cannot read usage', '发生未知错误': 'Something went wrong',
+      '请在设置里的「用量监控」页面授权。': 'Grant access on the Usage page in settings.', '请在设置里打开用量监控。': 'Open Usage from settings.',
+      '看哪个空间': 'Which space', '全部空间': 'All spaces', '陪伴区': 'Companions', '陪伴区合计': 'All companions',
+      '工作区': 'Workspaces', '（当前）': ' (this one)', '（隔离，不算进全部）': ' (isolated, not in All)', '空间': 'Space',
+      '没有这个空间': 'No such space', '没授权看其他空间': 'Not authorised to read other spaces',
+      // the host's quota notes (quota.py), a fixed few joined by ；
+      '这个 API 服务未接入余额查询。': 'This API service has no balance lookup.',
+      '这家当前连接查不到实时剩余额度。': 'This connection cannot read the live quota.', '还没有读数': 'No reading yet',
+      '额度查询失败，显示上一次成功的读数': 'Quota lookup failed; showing the last good reading',
+      '读数已超过 15 分钟': 'Reading is over 15 minutes old', '额度窗口已到重置时间': 'The quota window has passed its reset time'
+    };
+    let english = false;
+    const t = text => english ? EN[text] ?? text : text;
+    const tokenParts = [['hit', '缓存命中'], ['miss', '未命中输入'], ['output', '模型输出']];
+    const callKinds = new Map([['build', '工作'], ['chat', '聊天'], ['draw', '画图']]);
+    const quotaStatuses = {ok: '正常', stale: '读数过期', failed: '查询失败', unsupported: '未接入', missing: '暂无读数'};
+    const memberColors = new Map(Object.entries({
+      claude: '#7867db', codex: '#249987', gpt: '#3c87ca', deepseek: '#e28c51', gemini: '#c86596'
+    }));
+    let number, compact, money, percent, dateTime, callTime;
+
+    function applyLocale(locale) {
+      english = !/^zh\b/i.test(locale || 'zh-CN');
+      const tag = english ? 'en' : 'zh-CN';
+      number = new Intl.NumberFormat(tag, {maximumFractionDigits: 1});
+      compact = new Intl.NumberFormat(tag, {maximumFractionDigits: 1, useGrouping: false});
+      money = new Intl.NumberFormat(tag, {maximumFractionDigits: 6});
+      percent = new Intl.NumberFormat(tag, {style: 'percent', maximumFractionDigits: 1});
+      dateTime = new Intl.DateTimeFormat(tag, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false});
+      callTime = new Intl.DateTimeFormat(tag, {
+        year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      document.documentElement.lang = tag;
+      // the page's own words: the Chinese is kept on the element the first time, so switching back works
+      for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t ||= el.textContent);
+      for (const el of document.querySelectorAll('[data-t-label]')) el.setAttribute('aria-label', t(el.dataset.tLabel ||= el.getAttribute('aria-label')));
+      for (const el of document.querySelectorAll('[data-t-title]')) el.title = t(el.dataset.tTitle ||= el.title);
+      document.title = english ? 'Usage' : '用量监控';
+      if (currentTheme) applyTheme(currentTheme);
+    }
+
+    let lastShown = null;
+    let currentSpan = '7d';
+    // The space the user picked (null: the one the panel was opened in). Only the user changes it, never a
+    // reply, so a late reply or a redraw cannot send the next request back to the space shown before.
+    let currentTarget = null;
+    let lastPick = null;  // the last reply that listed the spaces, to redraw the picker while the next one loads
+    let currentTheme;
+    let nextRequestId = 1;
+    let initializeId;
+    let usageRequestId;
+    let initialized = false;
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char =>
+        ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[char]);
+    }
+
+    function shortNumber(value) {
+      if (!Number.isFinite(value)) return absent;
+      if (english) {
+        for (const [size, mark] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+          if (Math.abs(value) >= size) return `${compact.format(value / size)}${mark}`;
+        }
+        return number.format(value);
+      }
+      if (Math.abs(value) >= 1e8) return `${compact.format(value / 1e8)}亿`;
+      if (Math.abs(value) >= 1e4) return `${compact.format(value / 1e4)}万`;
+      return number.format(value);
+    }
+
+    function tokenTotal(tokens) {
+      const counts = tokenParts.map(([key]) => tokens?.[key]).filter(Number.isFinite);
+      return counts.length ? counts.reduce((sum, count) => sum + count, 0) : null;
+    }
+
+    function cacheRate(tokens) {
+      const {hit, miss} = tokens ?? {};
+      return Number.isFinite(hit) && Number.isFinite(miss) && hit + miss > 0 ? hit / (hit + miss) : null;
+    }
+
+    function rateText(rate) {
+      return rate === null ? absent : percent.format(rate);
+    }
+
+    function memberColor(member) {
+      if (memberColors.has(member)) return memberColors.get(member);
+      let hue = 0;
+      for (const char of member) hue = (31 * hue + char.codePointAt(0)) % 360;
+      return `hsl(${hue} 48% 54%)`;
+    }
+
+    function timeText(stamp, format = dateTime) {
+      const time = new Date(stamp);
+      return stamp && Number.isFinite(time.getTime()) ? format.format(time) : absent;
+    }
+
+    function moneyText(currency, amount) {
+      const value = amount == null || amount === '' ? null : Number(amount);
+      if (!Number.isFinite(value)) return absent;
+      return `${escapeHtml(currency)} ${Math.abs(value) >= 1e4 ? shortNumber(value) : money.format(value)}`;
+    }
+
+    function costLine(label, value) {
+      return `<div class="cost-line"><dt>${label}</dt><dd>${value}</dd></div>`;
+    }
+
+    function renderCost(billing) {
+      return `<dl class="cost">${[['api', 'API'], ['subscription', t('订阅')]].map(([key, label]) => {
+        const side = billing?.[key];
+        const amounts = Object.entries(side?.money ?? {}).sort(([a], [b]) => a.localeCompare(b));
+        const values = amounts.map(([currency, amount]) => `<span><strong>${moneyText(currency, amount)}</strong></span>`).join('');
+        const noPrice = t(key === 'api' ? '未定价' : '不按次计价');
+        const unpriced = shortNumber(side?.unpriced_calls);
+        const partial = key === 'api' && amounts.length && side.unpriced_calls > 0
+          ? `<span class="fine">${english ? `${unpriced} unpriced` : `${unpriced} 次未定价`}</span>` : '';
+        return costLine(label, side ? (values || noPrice) + partial : absent);
+      }).join('')}</dl>`;
+    }
+
+    function kpi(label, content) {
+      return `<div class="card"><p class="kpi-label">${label}</p>${content}</div>`;
+    }
+
+    function kpiValue(value, detail, accent = false) {
+      return `<strong class="kpi-value${accent ? ' accent' : ''}">${value}</strong><p class="fine">${detail}</p>`;
+    }
+
+    function windowLabel(window) {
+      const minutes = window.minutes;
+      if (!Number.isFinite(minutes)) return escapeHtml(window.bucket);
+      if (minutes % 1440 === 0) return `${minutes / 1440} ${english ? 'd' : '天'}`;
+      if (minutes % 60 === 0) return `${minutes / 60} ${english ? 'h' : '小时'}`;
+      return `${minutes} ${english ? 'min' : '分钟'}`;
+    }
+
+    function balanceText(balance, quota) {
+      return `${moneyText(balance.currency, balance.total)}${quota.available === false ? t('（不可用）') : ''}`;
+    }
+
+    function remaining(window) {
+      return Number.isFinite(window.used_percent) ? (100 - window.used_percent) / 100 : null;
+    }
+
+    function quotaStatus(quota) {
+      return t(quotaStatuses[quota.status] ?? '暂无读数');
+    }
+
+    function renderQuota(quotas, open) {
+      const readings = [];
+      for (const quota of quotas) {
+        if (quota.shared_from) continue;
+        const label = escapeHtml(quota.label || quota.member);
+        const status = quota.status === 'ok' ? '' : ` · ${quotaStatus(quota)}`;
+        const windows = (quota.windows ?? []).filter(window => remaining(window) !== null);
+        const nearestLimit = windows.reduce((lowest, window) =>
+          !lowest || remaining(window) < remaining(lowest) ? window : lowest, null);
+        for (const balance of quota.balances ?? []) {
+          readings.push(`<div><strong>${balanceText(balance, quota)}</strong><div class="fine">${label}${status}</div></div>`);
+        }
+        if (nearestLimit) {
+          readings.push(`<div><strong>${rateText(remaining(nearestLimit))}</strong>
+            <div class="fine">${label} · ${windowLabel(nearestLimit)}${status}</div></div>`);
+        }
+      }
+      const preview = readings.length ? readings.slice(0, 2).join('') : `<p class="fine">— ${t('暂无读数')}</p>`;
+      const toggle = quotas.length ? `<button type="button" class="quota-toggle" id="toggleQuota"
+        aria-controls="quotaDetails" aria-expanded="${open}">${t('账户额度详情')}</button>` : '';
+      return `<div class="quota-preview">${preview}</div>${toggle}`;
+    }
+
+    function noteText(note) {
+      if (!english) return note;
+      return note.split('；').map(part => {
+        const shared = part.match(/^和 (.+) 共用同一个账户$/);
+        return shared ? `Shares an account with ${shared[1]}` : t(part);
+      }).join('; ');
+    }
+
+    function renderQuotaDetails(quotas, open) {
+      const panel = byId('quotaDetails');
+      panel.hidden = !open;
+      if (!quotas.length) return;
+      panel.innerHTML = `<div class="section-head"><h2 id="quotaTitle">${t('账户额度详情')}</h2></div>
+        <div class="quota-grid">${quotas.map(quota => `<div class="quota-entry">
+          <strong>${escapeHtml(quota.label || quota.member)}</strong>
+          <p class="fine">${t(({api: 'API', subscription: '订阅'})[quota.billing] ?? '账户')} · ${quotaStatus(quota)}
+            ${quota.updated_at ? ` · ${timeText(quota.updated_at)}` : ''}</p>
+          ${(quota.balances ?? []).map(balance => `<p>${balanceText(balance, quota)}</p>`).join('')}
+          ${(quota.windows ?? []).map(window => `<p>${windowLabel(window)} · ${english
+            ? `${rateText(remaining(window))} left` : `剩余 ${rateText(remaining(window))}`}
+            ${window.resets_at ? `<span class="fine"> · ${english
+              ? `resets ${timeText(window.resets_at)}` : `${timeText(window.resets_at)} 重置`}</span>` : ''}</p>`).join('')}
+          ${quota.note ? `<p class="fine">${escapeHtml(noteText(quota.note))}</p>` : ''}
+        </div>`).join('')}</div>`;
+      const toggle = byId('toggleQuota');
+      toggle.addEventListener('click', () => {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      });
+    }
+
+    function renderMemberKinds(kinds) {
+      if (!kinds) return '';
+      const lines = [...callKinds].filter(([key]) => key !== 'draw' || kinds.draw?.calls).map(([key, label]) => {
+        const tally = kinds[key];
+        const calls = shortNumber(tally?.calls ?? 0);
+        const tokens = tally ? tokenTotal(tally.tokens) : 0;
+        return costLine(t(label), `${calls} ${english ? 'calls' : '次'} · ${shortNumber(tokens)} token`);
+      });
+      return `<dl class="member-kinds fine">${lines.join('')}</dl>`;
+    }
+
+    function renderMembers(members) {
+      const container = byId('members');
+      container.hidden = false;
+      const cards = members.map(member => {
+        const color = memberColor(member.member);
+        const rate = cacheRate(member.tokens);
+        const ring = rate === null ? '' : `<circle cx="27" cy="27" r="23" pathLength="100"
+          stroke-dasharray="${rate * 100} 100" />`;
+        const models = member.models?.length ? member.models : [t('未记录模型')];
+        const counts = tokenParts.map(([key, title]) =>
+          `<div><dt class="fine">${t(title)}</dt><dd>${shortNumber(member.tokens?.[key])}</dd></div>`).join('');
+        const calls = shortNumber(member.calls);
+        return `<article class="card member-card" style="--series:${color}">
+          <div class="member-head">
+            <div>
+              <h3 class="member-name"><i class="dot" aria-hidden="true"></i>${escapeHtml(member.label || member.member)}</h3>
+              <p class="fine member-model">${models.map(escapeHtml).join(english ? ', ' : '、')}</p>
+            </div>
+            <div class="ring" role="img" aria-label="${t('缓存命中率')} ${rateText(rate)}" title="${t('缓存命中率')}">
+              <svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" />${ring}</svg>
+              <strong>${rateText(rate)}</strong>
+            </div>
+          </div>
+          <strong class="kpi-value">${shortNumber(tokenTotal(member.tokens))}</strong>
+          <p class="fine">${english ? `Recorded tokens · ${calls} calls` : `已记录 token · ${calls} 次调用`}</p>
+          <dl class="token-parts">${counts}</dl>
+          ${renderMemberKinds(member.by_kind)}
+          ${renderCost(member.by_billing)}
+        </article>`;
+      }).join('');
+      container.innerHTML = `<div class="section-head"><h2 id="membersTitle">${t('成员用量')}</h2>
+        ${members.length ? `<span class="fine">${t('圆环表示缓存命中率')}</span>` : ''}</div>
+        ${members.length ? `<div class="member-grid">${cards}</div>` : `<p class="card state">${t('这段时间还没有用量记录')}</p>`}`;
+    }
+
+    function renderTrend(buckets, members, span) {
+      const container = byId('trend');
+      container.hidden = !buckets.length;
+      if (!buckets.length) return;
+
+      const usedMembers = new Set(buckets.flatMap(bucket => Object.keys(bucket.members)));
+      const labels = new Map(members.map(member => [member.member, member.label || member.member]));
+      const series = [...usedMembers].map(id => ({id, label: labels.get(id) || id, color: memberColor(id)}));
+      const days = buckets.map(bucket => {
+        const values = series.filter(member => Object.hasOwn(bucket.members, member.id)).map(member =>
+          ({...member, value: tokenTotal(bucket.members[member.id].tokens)}));
+        const total = values.reduce((sum, member) => sum + (member.value ?? 0), 0);
+        return {label: bucket.label.replace('-', '/'), values, total, missing: values.length > 0 && values.every(member => member.value === null)};
+      });
+      const peak = days.reduce((max, day) => Math.max(max, day.total), 0);
+      const magnitude = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, peak / 4))));
+      const interval = Math.max(1, Math.ceil(peak / (4 * magnitude))) * magnitude;
+      const axis = [4, 3, 2, 1, 0].map(tick => `<span>${shortNumber(tick * interval)}</span>`).join('');
+      const legend = series.map(member => `<span class="legend-item" style="--series:${member.color}">
+        <i class="dot" aria-hidden="true"></i>${escapeHtml(member.label)}</span>`).join('');
+      const labelStep = days.length > 14 ? 2 : 1;
+
+      const bars = days.map((day, index) => {
+        const segments = day.values.filter(member => member.value > 0).map(member =>
+          `<span class="segment" style="--series:${member.color};--share:${100 * member.value / day.total}%"></span>`).join('');
+        const detail = day.values.map(member => `${member.label} ${shortNumber(member.value)}`).join(' · ');
+        const summary = `${day.label} · ${day.values.length ? `${shortNumber(day.missing ? null : day.total)} token` : t('无调用')}`;
+        const readout = escapeHtml(detail ? `${summary} · ${detail}` : summary);
+        const label = labelStep === 1 || index === days.length - 1 || (index % labelStep === 0 && index < days.length - 2);
+        return `<button class="day" type="button" aria-label="${readout}" title="${readout}">
+          <span class="day-track" aria-hidden="true">${day.missing ? '<span class="missing-mark">—</span>' : ''}
+            <span class="stack" style="--height:${100 * day.total / (4 * interval)}%">${segments}</span>
+          </span>
+          <span class="x-label" aria-hidden="true">${label ? escapeHtml(day.label) : ''}</span>
+        </button>`;
+      }).join('');
+
+      container.innerHTML = `<div class="section-head"><h2 id="trendTitle">${t(span.endsWith('h') ? '分时用量' : '每日用量')}</h2>
+        <div class="legend" aria-label="${t('成员颜色')}">${legend}</div></div>
+        <div class="plot">
+          <div class="y-axis" aria-hidden="true">${axis}</div>
+          <div class="plot-scroll" role="region" aria-label="${t('成员用量柱状图')}" tabindex="0">
+            <div class="days" style="--count:${days.length}">${bars}</div>
+          </div>
+        </div>
+        <p class="plot-readout fine">${t(peak ? '选择柱子查看各成员用量' : '这段时间暂无可绘制的用量')}</p>`;
+
+      const scroll = container.querySelector('.plot-scroll');
+      const readout = container.querySelector('.plot-readout');
+      const showDay = event => {
+        const day = event.target.closest('.day');
+        if (day) readout.textContent = day.getAttribute('aria-label');
+      };
+      scroll.addEventListener('pointerover', showDay);
+      scroll.addEventListener('focusin', showDay);
+      scroll.addEventListener('click', showDay);
+      scroll.scrollLeft = scroll.scrollWidth;
+    }
+
+    function renderRecent(rows) {
+      const container = byId('recent');
+      container.hidden = !Array.isArray(rows);
+      if (container.hidden) return;
+
+      const count = value => Number.isFinite(value) ? number.format(value) : absent;
+      // read from several spaces at once, each call says which one it was made in
+      const spaces = rows.some(row => Object.hasOwn(row, 'space'));
+      const body = rows.map(row => {
+        const cost = row.cost ? moneyText(row.cost.currency, row.cost.amount) : absent;
+        return `<tr>
+          <td>${timeText(row.at, callTime)}</td>${spaces ? `<td>${escapeHtml(row.space || absent)}</td>` : ''}
+          <td>${escapeHtml(row.member || absent)}</td>
+          <td>${callKinds.has(row.kind) ? t(callKinds.get(row.kind)) : absent}</td><td>${escapeHtml(row.model || absent)}</td>
+          <td class="num">${count(row.miss)}</td><td class="num">${count(row.hit)}</td><td class="num">${count(row.output)}</td>
+          <td class="num">${cost}${row.cost?.estimated ? t('（折算）') : ''}</td><td>${t(row.retry ? '是' : '否')}</td>
+        </tr>`;
+      }).join('');
+      container.innerHTML = `<div class="section-head"><h2 id="recentTitle">${t('最近 20 次调用')}</h2></div>
+        ${rows.length ? `<div class="table-scroll" role="region" aria-labelledby="recentTitle" tabindex="0"><table>
+          <thead><tr><th scope="col">${t('时间')}</th>${spaces ? `<th scope="col">${t('空间')}</th>` : ''}
+          <th scope="col">${t('成员')}</th><th scope="col">${t('类型')}</th><th scope="col">${t('模型')}</th>
+          <th scope="col" class="num" title="${t('未命中缓存的输入 token')}">${t('输入')}</th>
+          <th scope="col" class="num" title="${t('命中缓存的输入 token')}">${t('缓存')}</th>
+          <th scope="col" class="num">${t('输出')}</th><th scope="col" class="num">${t('花费')}</th><th scope="col">${t('是否重试')}</th></tr></thead>
+          <tbody>${body}</tbody></table></div>` : `<p class="fine">${t('还没有调用记录')}</p>`}`;
+    }
+
+    function renderData(data) {
+      const hasUsage = data.scope?.includes('usage') || data.scope?.includes('usage_all');
+      const hasQuota = data.scope?.includes('quota');
+      const total = data.total ?? {};
+      const chatCalls = total.by_kind ? total.by_kind.chat?.calls ?? 0 : null;
+      const members = data.members ?? [];
+      const quotas = hasQuota ? data.quota ?? [] : [];
+      const quotaOpen = quotas.length > 0 && !byId('quotaDetails').hidden;
+      lastShown = {data};
+      byId('loadingState').hidden = true;
+      byId('errorContainer').hidden = true;
+      byId('emptyState').hidden = hasUsage || hasQuota;
+      byId('dashboard').hidden = !(hasUsage || hasQuota);
+      renderSpacePick(data);
+      byId('spaceTag').textContent = data.generated_at ? `${t('更新于')} ${timeText(data.generated_at)}` : '';
+      byId('kpis').innerHTML = (hasUsage ? [
+        kpi(t('调用次数'), kpiValue(shortNumber(total.calls),
+          `${t('工作')} ${shortNumber(total.work)} · ${t('聊天')} ${shortNumber(chatCalls)} · ${t('重试')} ${shortNumber(total.retries)}`)),
+        kpi(t('总token'), kpiValue(shortNumber(tokenTotal(total.tokens)), t('已记录的输入与输出'))),
+        kpi(t('缓存命中率'), kpiValue(rateText(cacheRate(total.tokens)), t('占已记录输入的比例'), true)),
+        kpi(t('花费'), renderCost(total.by_billing))
+      ].join('') : '') + (hasQuota ? kpi(t('剩余额度'), renderQuota(quotas, quotaOpen)) : '');
+      renderQuotaDetails(quotas, quotaOpen);
+
+      byId('trend').hidden = true;
+      byId('members').hidden = true;
+      if (hasUsage) {
+        renderTrend(data.buckets ?? [], members, data.span ?? currentSpan);
+        renderMembers(members);
+      }
+      const unknown = byId('unknownNote');
+      const unknownCalls = hasUsage ? total.unknown_calls : 0;
+      unknown.hidden = !(unknownCalls > 0);
+      const unknownCount = number.format(unknownCalls);
+      unknown.textContent = !(unknownCalls > 0) ? '' : english
+        ? `${unknownCount} calls reported no usage and are not counted` : `有 ${unknownCount} 次调用没报回用量，未计入`;
+      const unread = hasUsage && Array.isArray(data.unread) ? data.unread : [];
+      const names = unread.map(escapeHtml).join(english ? ', ' : '、');
+      byId('unreadNote').hidden = !unread.length;
+      byId('unreadNote').innerHTML = !unread.length ? '' : english
+        ? `Could not read ${names} (not converted yet, or the file is damaged); left out of these numbers`
+        : `读不了 ${names}（还没升级到新格式，或文件坏了），这些数没算进去`;
+      renderRecent(hasUsage ? data.recent : null);
+    }
+
+    // With usage_all the host lists the spaces (their keys are made up for this panel) and says which one this is.
+    function renderSpacePick(data) {
+      const pick = byId('spacePick');
+      const spaces = Array.isArray(data.spaces) ? data.spaces : null;
+      const whole = {all: '全部空间', life: '陪伴区合计'}[data.target];
+      byId('spaceName').textContent = spaces ? '' : data.space?.label ? ` · ${data.space.label}` : '';
+      pick.hidden = !spaces;
+      if (!spaces) return;
+      lastPick = data;
+      const option = (value, label) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+      const spaceOption = space => option(space.key, space.label + (space.current ? t('（当前）') : '')
+        + (space.isolated ? t('（隔离，不算进全部）') : ''));
+      const work = spaces.filter(space => space.group !== 'life');
+      const life = spaces.filter(space => space.group === 'life');
+      pick.innerHTML = option('all', t('全部空间'))
+        + `<optgroup label="${t('工作区')}">${work.map(spaceOption).join('')}</optgroup>`
+        + (life.length ? `<optgroup label="${t('陪伴区')}">${option('life', t('陪伴区合计'))}${life.map(spaceOption).join('')}</optgroup>` : '');
+      pick.value = currentTarget ?? data.target ?? '';
+      pick.title = currentTarget && currentTarget !== data.target ? '' : whole ? t(whole) : data.space?.label ?? '';
+    }
+
+    function renderError(error) {
+      lastShown = {error};
+      byId('loadingState').hidden = true;
+      byId('dashboard').hidden = true;
+      byId('emptyState').hidden = true;
+      const box = byId('errorContainer');
+      const needsGrant = error.data?.state === 'need_grant';
+      box.innerHTML = `<p><strong>${t(needsGrant ? '未授权' : '无法读取用量')}</strong></p>
+        <p>${needsGrant ? t('请在设置里的「用量监控」页面授权。') : escapeHtml(t(error.message || '发生未知错误'))}</p>`;
+      box.hidden = false;
+    }
+
+    function sendJsonRpc(method, params = {}, notification = false) {
+      const message = {jsonrpc: '2.0', method, params};
+      if (!notification) message.id = nextRequestId++;
+      window.parent.postMessage(message, '*');
+      return message.id;
+    }
+
+    window.applySample = function(key) {
+      const sample = SAMPLE_DATA[key];
+      if (!sample) return;
+      if (sample.code !== undefined) renderError(sample);
+      else renderData(sample);
+    };
+
+    function applyTheme(theme) {
+      currentTheme = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = currentTheme;
+      byId('btnToggleTheme').textContent = t(currentTheme === 'dark' ? '浅色' : '深色');
+    }
+
+    function switchLocale(locale) {
+      applyLocale(locale);
+      if (lastShown?.data) renderData(lastShown.data);
+      else if (lastShown?.error) renderError(lastShown.error);
+      else if (lastPick) renderSpacePick(lastPick);
+    }
+
+    window.addEventListener('message', event => {
+      const data = event.data;
+      if (event.source !== window.parent || !data || typeof data !== 'object') return;
+
+      if (data.method === 'ui/notifications/host-context-changed') {
+        if (data.params?.theme) applyTheme(data.params.theme);
+        if (data.params?.locale) switchLocale(data.params.locale);
+      } else if (data.method === 'ui/resource-teardown' || data.method === 'ping') {
+        if (data.id !== undefined) window.parent.postMessage({jsonrpc: '2.0', id: data.id, result: {}}, '*');
+      } else if (!data.method && data.id !== undefined) {
+        if (data.id === initializeId) {
+          initializeId = undefined;
+          if (data.error) {
+            renderError(data.error);
+          } else if (data.result) {
+            if (data.result.hostContext?.theme) applyTheme(data.result.hostContext.theme);
+            if (data.result.hostContext?.locale) switchLocale(data.result.hostContext.locale);
+            sendJsonRpc('ui/notifications/initialized', {}, true);
+            initialized = true;
+            requestUsageData();
+          }
+        } else if (data.id === usageRequestId) {
+          usageRequestId = undefined;
+          if (data.error) renderError(data.error);
+          else if (data.result) renderData(data.result);
+        }
+      }
+    });
+
+    function requestUsageData() {
+      if (!initialized) return;
+      const params = {span: currentSpan};
+      if (currentTarget) params.target = currentTarget;
+      usageRequestId = sendJsonRpc('leswi/usage/read', params);
+    }
+
+    applyLocale(navigator.language);  // until the host says otherwise
+    applyTheme(matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const spanButtons = [...byId('spanButtons').querySelectorAll('button')];
+    for (const button of spanButtons) {
+      button.addEventListener('click', () => {
+        currentSpan = button.dataset.span;
+        for (const item of spanButtons) item.setAttribute('aria-pressed', item === button);
+        requestUsageData();
+      });
+    }
+    byId('spacePick').addEventListener('change', event => {
+      currentTarget = event.target.value || null;
+      // Another space's numbers are not shown under this one's name while they load.
+      lastShown = null;
+      for (const id of ['dashboard', 'emptyState', 'errorContainer']) byId(id).hidden = true;
+      byId('spaceTag').textContent = '';
+      byId('loadingState').hidden = false;
+      requestUsageData();
+    });
+    byId('btnRefresh').addEventListener('click', requestUsageData);
+    byId('btnToggleTheme').addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+
+    if (window.parent === window) {
+      byId('loadingState').dataset.t = '请在设置里打开用量监控。';
+      byId('loadingState').textContent = t('请在设置里打开用量监控。');
+    } else {
+      initializeId = sendJsonRpc('ui/initialize', {
+        protocolVersion: '2026-01-26',
+        clientInfo: {name: 'usage-monitor', version: '1.0.0'},
+        appCapabilities: {}
+      });
+    }
+  </script>
+</body>
+</html>

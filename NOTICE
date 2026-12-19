@@ -1,0 +1,23 @@
+Leswi
+Copyright 2025-2026 FarmerPo
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE),
+except for the third-party parts listed below, which keep their own licenses.
+
+- memorynet/webui/yard/第三方动作/bandai_clips.json
+  Adapted from Bandai-Namco-Research-Motiondataset-2, Bandai Namco Research Inc.
+  Licensed under CC BY-NC 4.0 (non-commercial only). It is NOT covered by the
+  Apache License. Remove it before any commercial use. Details:
+  memorynet/webui/yard/第三方动作/授权账本.md
+
+- memorynet/webui/yard/ual_clips_v3.json
+  From Quaternius Universal Animation Library, CC0.
+
+- memorynet/webui/vendor/three/, memorynet/webui/yard/three/
+  three.js, MIT License (LICENSE file in each folder).
+
+- Parts of the companion features are ported from dsh-fish-soul by Britneycode,
+  MIT License. File-by-file mapping and the license text: memorynet/THIRD_PARTY.md
+
+- Components bundled only in the Windows installer (Python, llama.cpp,
+  Qwen3 models, Node.js, Playwright and others): tools/ordinary_licenses.md

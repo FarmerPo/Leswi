@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>房间预览</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101614; }
+  canvas { display: block; }
+  #panel { position: fixed; left: 14px; top: 14px; z-index: 5; max-width: 330px; padding: 10px 12px; border-radius: 10px;
+    background: #0f1a18dd; color: #eef; font: 13px "Microsoft YaHei", sans-serif; line-height: 1.65; }
+  #panel h1 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  #panel .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  #panel .chip { width: 16px; height: 16px; border-radius: 4px; border: 1px solid #ffffff55; }
+  #panel .dim { color: #9fb; font-size: 12px; }
+  #panel .warn { color: #f8c9a0; }
+  #hint { position: fixed; right: 14px; bottom: 12px; z-index: 5; color: #ffffff70; font: 12px "Microsoft YaHei", sans-serif; }
+</style>
+<script type="importmap">{ "imports": { "three": "./three/three.module.js" } }</script>
+</head>
+<body>
+<div id="panel"><h1>房间预览</h1><div id="info">加载中……</div></div>
+<div id="hint">拖动：绕着房间看 · 滚轮：远近</div>
+<script type="module">
+// 一间房的预览。用的就是院子那套代码（makeWorld 建整个院子、makeRooms 摆家具），只是相机放在这一间里，
+// 所以预览看到的就是进院子会看到的样子 —— 不会出现预览一个样、进院子另一个样。
+import * as THREE from 'three';
+const errors = []; addEventListener('error', e => errors.push(e.message));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason)));
+const { WORLD, lightForWorld } = await import('./yard_world.js?t=' + Date.now());
+const { openYard } = await import('./yard_loader.js?t=' + Date.now());
+const { ROOMS } = await import('./yard_rooms.js?t=' + Date.now());
+const Q = new URLSearchParams(location.search);
+const index = Math.min(4, Math.max(1, Math.round(Number(Q.get('room') || 1)) || 1)) - 1;
+const room = Q.get('phase2') === '1' ? { ...ROOMS[index], ...ROOMS[index].phase2 } : ROOMS[index];
+const H = WORLD.house, m = WORLD.metersPerUnit, u = v => v / m;
+const [a, b] = H.rooms[index], west = H.doors[index] > (a + b) / 2;
+
+const scene = new THREE.Scene();
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, 4000);
+
+// The room's own frame: metres from its north-west inner corner, as the room file writes them.
+const zA = H.z0 + H.wall, depth = (H.z1 - H.wall - zA) * m, width = (b - a) * m;
+const frame = (x = 0, z = 0) => new THREE.Vector3(a + u(x), H.floor, zA + u(z));
+const target = new THREE.Vector3((a + b) / 2, H.floor + u(0.55), (zA + H.z1 - H.wall) / 2);
+let yaw = 0, pitch = 0.3, dist = Math.min(u(2.3), u(depth) * 0.55);
+const orbit = () => {
+  const r = dist;
+  camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * r, target.y + Math.sin(pitch) * r,
+    target.z + Math.cos(yaw) * Math.cos(pitch) * r);
+  camera.lookAt(target);
+};
+
+let dragging = null;
+renderer.domElement.addEventListener('pointerdown', ev => { dragging = [ev.clientX, ev.clientY]; renderer.domElement.setPointerCapture(ev.pointerId); });
+renderer.domElement.addEventListener('pointerup', ev => { dragging = null; renderer.domElement.releasePointerCapture?.(ev.pointerId); });
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (!dragging) return;
+  yaw -= (ev.clientX - dragging[0]) * 0.006;
+  pitch = Math.max(-0.4, Math.min(1.25, pitch + (ev.clientY - dragging[1]) * 0.004));
+  dragging = [ev.clientX, ev.clientY]; orbit();
+});
+renderer.domElement.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  dist = Math.max(u(0.8), Math.min(u(6), dist * (ev.deltaY > 0 ? 1.1 : 0.9))); orbit();
+}, { passive: false });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const swatch = (color) => `<span class="chip" style="background:${color}"></span>`;
+const describe = world => {
+  const items = (world?.props?.items || []).filter(p => p.id.startsWith(`room-${index + 1}-`));
+  const pieces = (room.pieces || []).length + (room.outside || []).length;
+  return `<div class="dim">room-${index + 1} · ${room.owner} · ${width.toFixed(1)} × ${depth.toFixed(1)} 米</div>
+    <div class="row">${swatch(room.wall)}墙 <span class="dim">${room.wall}</span></div>
+    <div class="row">${swatch(room.accent)}墙脚 <span class="dim">${room.accent}</span></div>
+    <div class="row">${swatch(room.quilt)}${swatch(room.quilt2)}被子</div>
+    <div class="row">${swatch(room.curtain)}${swatch(room.curtain2)}窗帘</div>
+    <div class="dim">家具 ${world ? items.length + ' 件（含门、窗帘）' : '还在加载'}；房间文件里另写了 ${pieces} 件</div>
+    <div class="dim">${Q.get('phase2') === '1' ? '第二阶段单房源码预览；总开关未打开' : '当前布局预览'}</div>
+    ${world?.props?.initialPlacement?.rooms?.length ? '<div class="dim">当前房间正式摆放检查：' + (world.props.initialPlacement.ok ? '通过' : '未通过') + '</div>' : ''}`;
+};
+
+const info = document.getElementById('info');
+// The room's own file is known at once, so the panel shows it before the yard has finished baking.
+info.innerHTML = describe(null);
+try {
+  let world, local = false;
+  try {
+    if (Q.get('phase2') === '1') {
+      const { makeWorld } = await import('./yard_world.js');
+      world = await makeWorld(scene, [], { roomPhase2: true, previewRoom: index + 1, layout: { items: [] } }); local = true;
+      const checked = world.props.initialPlacement.rooms;
+      if (!checked.some(r => r.room === `room-${index + 1}` && r.ok) ||
+          !world.props.items.some(p => p.id === `room-${index + 1}-desk` && p.placement))
+        throw Error('单房源码预览没有完成该房间的正式摆放检查');
+    } else world = await openYard(scene, [], []);
+  }
+  catch (e) {
+    if (Q.get('phase2') === '1') throw e;
+    // 没有缓存服务（比如从普通本地网址打开）时，就在这一页里直接建一遍 —— 慢一些，但看的是同一套代码。
+    info.innerHTML = '<div class="warn">没有院子缓存服务，直接在这页里建一遍，要等十几秒……</div>';
+    const { makeWorld } = await import('./yard_world.js?t=' + Date.now());
+    world = await makeWorld(scene, [], {});
+    local = true;
+  }
+  lightForWorld(scene);
+  orbit();
+  const tick = now => {
+    world.stepWind(now / 1000); world.prepareTimes(renderer, camera);
+    renderer.render(scene, camera); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  world.prepareTimes(renderer, camera);
+  info.innerHTML = describe(world) + (local ? '<div class="warn">本地直接构建（没有缓存）</div>' : '');
+  window.__roomPreview = { world, index, room, frame: { width, depth }, camera, renderer, scene, target, orbit, local, ready: true };
+  document.body.dataset.roomPreviewReady = 'true';
+  document.body.dataset.roomPreviewRoom = `room-${index + 1}`;
+  if (errors.length) console.warn('preview errors', errors);
+} catch (e) {
+  info.innerHTML = `<span class="warn">预览没有打开：${e.message}</span><div class="dim">在软件里从「家」旁边的预览入口打开，或带上页面的 t 参数。</div>`;
+  document.body.dataset.roomPreviewReady = 'failed';
+  document.body.dataset.roomPreviewError = e.message;
+}
+</script>
+</body>
+</html>

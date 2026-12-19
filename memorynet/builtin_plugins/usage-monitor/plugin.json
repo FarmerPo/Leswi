@@ -1,0 +1,20 @@
+{
+  "id": "usage-monitor",
+  "name": "用量监控",
+  "type": "panel",
+  "description": "在设置左栏看各空间（含陪伴区）各成员的用量、缓存命中、花费和账户额度，可切换空间或看合计。",
+  "version": "1.0.0",
+  "network": false,
+  "replaces": {"type": "panel", "resource": "ui://usage-monitor/index.html"},
+  "panel": {
+    "title": "用量监控",
+    "title_en": "Usage",
+    "resource": "ui://usage-monitor/index.html",
+    "html": "index.html",
+    "data": ["usage", "usage_all", "quota"],
+    "ui": {
+      "csp": {},
+      "permissions": {}
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+ "note": "Plugins and skills Leswi has seen and vouches for (plan step 3). Leswi's own are on it by shipping with it. Which others join is decided for the public version.",
+ "plugins": [
+  {"source": "github.com/nickclyde/duckduckgo-mcp-server", "match": ["duckduckgo-mcp-server"], "note": "网页搜索，给没有自带搜索的成员用"}
+ ],
+ "skills": []
+}

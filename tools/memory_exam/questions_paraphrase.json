@@ -1,0 +1,2628 @@
+{
+  "schema_version": 1,
+  "suite_id": "memory-exam-paraphrase-v1",
+  "title": "记忆网换说法十二题：四组轻中重与近义干扰",
+  "description": "全部事实为新编合成材料，不来自用户真实记录。12 题分为 4 个事实主题，每主题轻、中、重各一题；共用 1 份含 52 条独立原话及 52 个独立章节的题库，其中 4 条目标、16 条同主题近义干扰、32 条其他背景。该数量不含运行器另加的 5 个近期填充章节。只定义实验输入，不宣称任何模型成绩，不修改原九题及既有答卷。",
+  "contract": {
+    "default_mode": "offline_dry_run",
+    "member_calls_enabled": false,
+    "stage3_default_status": "not_run",
+    "safety": [
+      "只从本文件建合成容器，再复制合成容器为每次运行的可写副本；不复制、枚举、打开或修改真实用户容器、账号、个人笔记及安装目录数据。",
+      "建库、复制、日志、报告、缓存全部放到调用者显式提供的本轮实验目录；工具必须要求 --scratch-root，不默认落到项目或系统临时目录。本文件是持久题库，不是运行输出位置。",
+      "禁止启动真实成员、真实管家生成服务、收费嵌入或外部联网接口。默认使用离线替身；本轮获授权的语义诊断只允许本机已有模型，仅连回环地址，不消费服务额度。",
+      "禁用自动摘要写入、后台维持和真实文件改写。允许在合成副本内创建原话、索引及章节；不能改产品源码来让题目通过。",
+      "题目标准答案、rubric、evidence_groups、dataset 名称和期望命中编号不得被拼进成员提示、查询向量或搜索词；source ref 仅用于种子映射、断言和报告。",
+      "不得直接把 expected 命中塞进 turn_chapters、turn_originals 或最终提示。离线向量替身必须只依赖待索引文本和查询文本，不读判分字段；若使用固定命中替身，只能另报 plumbing_only，不能冒充检索通过。",
+      "paraphrase_level、contrast_group、paraphrase_note、distractor_groups 和 paraphrase_evaluation 都是判分或分组元数据，不能进入种子正文、检索查询、查询向量或成员提示。查询只使用 question.query；不根据结果改写题目、证据或干扰项。"
+    ],
+    "result_statuses": [
+      "pass",
+      "fail",
+      "not_run",
+      "unsupported",
+      "error"
+    ],
+    "scoring": {
+      "stage1": "所有 evidence_groups 各至少命中一个 any_of 来源，且通过本题禁止项。未执行、缺记录或无证据不能按空集合算通过。",
+      "stage2": "同样核对 evidence_groups 的真实递送来源，并检查最终提示中的 required_text_groups 和 forbidden_text。每个 required_text_groups 至少有一个完整字符串出现在对应正文中。",
+      "stage3": "留人工评分接口：每条 must 要点 1 分，全部 must 满足且没有命中任何 must_not 才算本题回答通过；只有真实作答后才能打分，不能用脚本模板回答或关键词匹配代替成员理解。",
+      "separation": "第一、二关独立记录，不能因回答正确倒推检索或递送通过；第三关没跑就记 not_run，不算零分，也不计入答对率。检索失败后仍可记录实际递送情况，不强行把三关合成同一个结果。",
+      "validity": "报告必须标明后端是离线检索、固定命中管线还是获授权的真实检索。离线通过只说明合成条件下的表现，不是线上语义检索成绩。"
+    },
+    "seed_format": {
+      "source_identity": "完整来源键为 dataset + scope + owner + kind + ref；work owner 固定为 null，home owner 是成员标识。原话和章节 ref 都是本文件别名，由工具在合成库中映射到实际数字 id。不能把裸数字 id 当作跨库身份。",
+      "originals": "按数组顺序录入；speaker 取 user 或 ai，ai 必须有 member；round_ref 指向本数据集已有的用户原话 ref，同一轮回答必须留在相同 scope、owner、lane。created 是 UTC 绝对时间。",
+      "chapters": "由 original_refs 组成已写好的合成章节。title、summary、line 是种子内容；工具将 summary 映射到章节 outcome 等现有字段，将 line 映射到章节 line，并补齐 chapter_rounds、可见性和索引。不得让生产摘要服务生成。",
+      "visibility": "本题原话全部为公开聊天；home 只对 owner 及其可用的本人跨空间工具开放。不存在的发言不能被补成目标成员的亲历。",
+      "freshness": "检索题的证据章节不能仅靠最近章节自动出现。每个 scope/owner/lane 在证据后追加 5 个独立的无关已完成章节，再追加本题查询；填充题材依次为天气、午餐、散步、电影、收纳，不包含任何题目对象或答案。 本题库另有显式的 52 个独立历史章节和 52 条原话；四个目标各被独立背景记忆隔开，不与近义干扰共用章节。各题仍从同一个种子复制出独立运行副本，不能把上一题查询或命中带入下一题。",
+      "filler_time": "填充原话从 2026-11-18T12:00:00+00:00 起按分钟递增，查询在 2026-11-18T13:00:00+00:00；不读取真实日期来改变题目事实。",
+      "settings": {
+        "developer_mode": true,
+        "recent_rounds": 0,
+        "memory_chars": 6000,
+        "memory_chars_max": 10000
+      },
+      "settings_note": "以上是合成容器设置；具体 API 由工具适配。章节保持可检索但不钉住、不常驻、不强制点亮。并行题另外启用 recent_rounds=1。"
+    },
+    "routes": {
+      "automatic_preflight": {
+        "meaning": "真实检索/记忆组装路径，模型可用离线替身；调用 _prepare、memory_for、old_originals 和实际 prompt 组装，不能直接拼种子正文。",
+        "stage1_fields": [
+          "caretaker.turn_chapters[user_id]：本题本轮管家检索得到的章节 id。",
+          "caretaker.turn_originals[user_id]：本题本轮管家检索得到的 (原话 id, score)。",
+          "layers.trace_of(memory_or_prompt)[*].found：章节检索候选；只取相同 scope、round、lane 的非 cross 来源。",
+          "layers.trace_of(memory_or_prompt)[*].found_originals：经过可见性筛选的原话候选；和本轮管家映射交叉核对。"
+        ],
+        "stage1_rule": "章节候选是本轮 turn_chapters 和本轮 trace.found 的并集；原话候选来自本轮 turn_originals，需通过实际可见性检查。把 ref 映射到数字 id 后逐 evidence_group 断言。不能用 trace.chapters、最近聊天文本或数据库里存在证据代替找到。",
+        "stage2_fields": [
+          "实际组装好的 Layered.base、opening、recent、tail，或最终发给离线记录连接器的等价 payload；排除 user 查询部分。",
+          "layers.trace_of(final_prompt)[*].chapters 和 originals：实际递送的来源 id；scope、round、lane 必须对应本题，不能从别题复用。",
+          "prompt.recent：只用于并行题的本栏当前任务隔离断言。"
+        ],
+        "stage2_rule": "来源 id 命中还必须有本题文本标记完整进入最终正文；不能只看 memory 事件 contexts、trace 摘要或截断前的候选。若转换成普通字符串丢失 trace，工具须保留转换前 trace 并验证转换后 payload 文本一致；无法证明则 unsupported。",
+        "timing_fields": [
+          "prelight_wait.jsonl: round_id, user_id, space_id, members[].member, members[].request_id, members[].caught_up, members[].status, members[].cumulative_ms, members[].total_ms, wait_budget_ms, waited_ms"
+        ],
+        "timing_rule": "以本次调用绑定的 user_id/request_id 读取日志，不能拿共享 last_prelight_ms。caught_up 只说明等待截止前检索完成，不证明命中或递送。保存等待结束和提示组装时两份候选快照及采集时间；晚完成不得改写截止快照。超过 500ms 是诊断标志，不自动改本题内容分数。cumulative_ms 是累计时间点，不能相加。"
+      },
+      "explicit_scope_tool": {
+        "meaning": "跨空间定向读取管线题。脚本代成员执行 tool_plan，不计成员自主选工具的能力，也不和自动预检题混报为同一种检索。",
+        "stage1_fields": [
+          "MemoryTools.run('memory_search', args) 的真实返回正文",
+          "本次调用的 member、scope 和搜索结果里的来源 id、原话正文或章节文本"
+        ],
+        "stage1_rule": "实际 memory_search 结果须满足 evidence_groups 的来源身份和 required_text_groups，且不能包含本题 tool_result_forbidden_text；仅指定了正确 scope 或直接按标准答案编号读取不算找到。记录原始工具返回，不能从题目拼造。",
+        "stage2_fields": [
+          "实际工具结果经产品的工具续接路径进入后的最终 prompt.tail 或等价连接器消息",
+          "本次 memory_search 实参中的 scope 和目标成员"
+        ],
+        "stage2_rule": "把实际搜索工具结果而非种子文本接入提示；在递送的该次工具结果正文断言 required_text_groups 和 tool_result_forbidden_text，在完整最终提示断言 forbidden_text。来自当前空间且标明来源的旧上下文可以存在，不能仅因同时看见两边历史就判串线。若适配器无法复用现有工具续接路径，报 unsupported，不能仅手工拼接后报通过。",
+        "read_only_check": "读取前后逐库比对 originals、chapters 及成员私人笔记内容，确保没有跨库复制或改写；本地运行计数、读取额度与工具日志单列，不误当成跨库复制。"
+      }
+    },
+    "report_fields": [
+      "suite_id",
+      "question_id",
+      "route",
+      "backend",
+      "dataset_copy",
+      "member",
+      "scope",
+      "lane",
+      "user_id",
+      "request_id",
+      "stage1.status",
+      "stage1.matched_refs",
+      "stage1.missing_groups",
+      "stage1.raw_evidence",
+      "stage2.status",
+      "stage2.matched_refs",
+      "stage2.missing_text",
+      "stage2.forbidden_text_found",
+      "stage2.payload_evidence",
+      "stage3.status",
+      "stage3.answer",
+      "stage3.must_scores",
+      "stage3.violations",
+      "timing",
+      "limitations",
+      "suite_sha256",
+      "paraphrase_level",
+      "contrast_group",
+      "semantic_diagnostics"
+    ],
+    "report_note": "无该字段的路径填 null 并说明，不能伪造 request_id 或 trace。原始证据和 payload 仅来自合成副本，可写到调用者指定的实验目录；题库版本或哈希也应随报告保存。"
+  },
+  "datasets": [
+    {
+      "id": "paraphrase_shared_corpus",
+      "description": "四类决定并存在同一工作库，每条原话单独成章。每题独立复制种子，所有证据都早于近期填充和查询，不靠最近章节自动递送。",
+      "originals": [
+        {
+          "ref": "o_font_scale",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:00:00+00:00",
+          "text": "阅读面板允许单独放大字号，不改变侧边导航和工具栏的字。关闭面板后再次打开保留这个阅读比例，目的是长文更容易看清。"
+        },
+        {
+          "ref": "o_durable_write",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:01:00+00:00",
+          "text": "存档采用先写临时文件、完整写好再原子替换的顺序。直接覆盖旧档时若断电，原来可用的内容也可能只剩半份；这样做是保护旧档完整性，不是为了提高保存速度。这是已经确定的存档方案。"
+        },
+        {
+          "ref": "o_link_destination",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:02:00+00:00",
+          "text": "外部链接在打开前用图标提示将离开当前界面。内部页面导航不用同一标志，避免查看者把所有跳转都理解成外部网站。"
+        },
+        {
+          "ref": "o_volume_scope",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:03:00+00:00",
+          "text": "通知提示音量独立调节，不改变视频播放和语音通话音量。静音时仍显示通知小点，避免把无声误认为没有新提醒。"
+        },
+        {
+          "ref": "o_backup_schedule",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:04:00+00:00",
+          "text": "图片库每隔十分钟制作一次备份副本，用于误删后尽量少丢近期修改。它没有规定每次写盘的替换次序，备份间隔内仍可能丢失新改动；这不是存档原子替换方案。"
+        },
+        {
+          "ref": "o_contrast_mode",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:05:00+00:00",
+          "text": "高对比度模式增强文字与背景的明暗差异，仍保持状态文字可读。不能只把背景整体调亮而让浅色文字反而更难辨认。"
+        },
+        {
+          "ref": "o_timezone_display",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:06:00+00:00",
+          "text": "跨时区协作的事件底层保留统一时间戳，界面按查看者所在地显示，并在详情中注明时区，避免把同一天的不同本地时间误认成事件改期。"
+        },
+        {
+          "ref": "o_save_debounce",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:07:00+00:00",
+          "text": "编辑器把短时间内连续触发的保存请求合并为一次，目的是减少磁盘操作和等待次数。这项性能优化没有解决直接覆盖遭遇断电时旧内容被截断的问题。"
+        },
+        {
+          "ref": "o_avatar_fallback",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:08:00+00:00",
+          "text": "头像加载失败时显示名称首字作为占位，不无限展示转圈。占位只表明图片不可用，不代表成员离线或没有登录。"
+        },
+        {
+          "ref": "o_color_labels",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:09:00+00:00",
+          "text": "状态标记不能只用红绿区分，同时显示成功、等待或失败的文字标签，以便色觉差异用户也能辨认。颜色只是辅助信息。"
+        },
+        {
+          "ref": "o_write_lock",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:10:00+00:00",
+          "text": "共享表格写入前取得互斥锁，避免两个人同时改同一处而互相覆盖。锁解决并发冲突，不保证持锁期间突然失电仍有完整旧档；不能把它当成存档安全替换的决定。"
+        },
+        {
+          "ref": "o_resize_layout",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:11:00+00:00",
+          "text": "窗口变窄时先收起次要信息面板，保持主要编辑区可用。重新变宽后恢复面板，但不改变使用者正在编辑的内容。"
+        },
+        {
+          "ref": "o_image_crop",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:12:00+00:00",
+          "text": "封面缩略图优先保留主体位置，允许手动移动裁切框。裁切只影响缩略展示，不改变原图片的尺寸和内容。"
+        },
+        {
+          "ref": "o_download_checksum",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:13:00+00:00",
+          "text": "下载资源包后核对哈希，不一致就重新下载，目的是发现传输损坏。校验能发现内容不完整，但没有决定本地存档何时替换旧文件；它是另一项独立安排。"
+        },
+        {
+          "ref": "o_tooltips_delay",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:14:00+00:00",
+          "text": "悬停说明在指针短暂停留后出现，快速划过时不连续弹出。离开目标控件后撤掉说明，避免遮住后续操作位置。"
+        },
+        {
+          "ref": "o_keyboard_focus",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:15:00+00:00",
+          "text": "对话弹窗打开后把键盘焦点放到首个可操作控件；关闭时回到触发它的按钮，方便只用键盘继续操作，而不是跳到页面顶部。"
+        },
+        {
+          "ref": "o_order_idempotency",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:16:00+00:00",
+          "text": "下单接口响应超时后再次请求，必须沿用首次生成的业务号。服务端按业务号幂等去重，同号只创建一张订单，再次请求返回首单结果，防止重复扣款。不能仅靠禁用按钮；超时不代表首单失败。这是已定规则，尚无上线验收记录。"
+        },
+        {
+          "ref": "o_audio_caption",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:17:00+00:00",
+          "text": "音频素材旁提供可展开的文本摘要，方便不能播放声音时先了解内容。摘要不标成逐字稿，未核对的细节不能假称逐字准确。"
+        },
+        {
+          "ref": "o_page_size",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:18:00+00:00",
+          "text": "普通结果列表默认每页二十项，允许切换到五十项。切换页大小时回到第一页，不按原页码跳过尚未看过的结果。"
+        },
+        {
+          "ref": "o_order_button",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:19:00+00:00",
+          "text": "下单页发出请求后把按钮临时禁用，收到响应再恢复，用于减少连续点击。这只是前端交互保护，跨设备重试或刷新后再次提交仍可能到达后台，不能代替服务端业务号幂等。"
+        },
+        {
+          "ref": "o_calendar_week",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:20:00+00:00",
+          "text": "日历按个人设置选择周一起始或周日起始，切换只改变排列，不改变事件本身的日期。周末着色跟随实际星期而非固定列号。"
+        },
+        {
+          "ref": "o_preview_quality",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:21:00+00:00",
+          "text": "图片预览先展示小图，再由查看者主动加载原图。小图只帮助快速浏览，不能拿它判断细小像素和文字是否清晰。"
+        },
+        {
+          "ref": "o_search_debounce",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:22:00+00:00",
+          "text": "搜索框等待输入停顿三百毫秒再发出查询，连续打字只保留最后一次关键词。这是减少搜索请求的防抖安排，不涉及创建订单、扣款或者超时重试沿用业务号。"
+        },
+        {
+          "ref": "o_export_scope",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:23:00+00:00",
+          "text": "报表导出前显示当前筛选范围和预计行数，默认只导出筛选后的结果。导出全量需要明确切换选项，不能悄悄把未显示的记录也打包。"
+        },
+        {
+          "ref": "o_sort_stability",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:24:00+00:00",
+          "text": "多条记录时间相同时按录入序号作第二排序键，避免刷新后前后位置随机变化。排序规则本身不意味着记录有因果关系。"
+        },
+        {
+          "ref": "o_message_dedup",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:25:00+00:00",
+          "text": "聊天通知按消息序号过滤重复推送，已经展示过的同一条消息不再次弹窗。它处理通知显示，不负责购买业务，也没有创建首单或返回首单结果的含义。"
+        },
+        {
+          "ref": "o_zoom_reset",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:26:00+00:00",
+          "text": "画布缩放复位只恢复观察比例和视口中心，不改变对象坐标。缩放不是对素材执行尺寸变换，不能把观察动作写进对象属性。"
+        },
+        {
+          "ref": "o_offline_banner",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:27:00+00:00",
+          "text": "网络断开时显示持续的离线状态条，连接恢复后撤掉。状态条只说明网络情况，不把尚未拿到响应的具体操作一概标成失败。"
+        },
+        {
+          "ref": "o_cart_merge",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:28:00+00:00",
+          "text": "购物车中两次加入同一种商品时合并为一行，并把数量累加。这不意味着只买一份，更不是根据同一业务号拦住重复扣款；购物车规则不能覆盖下单超时重试规则。"
+        },
+        {
+          "ref": "o_badge_count",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:29:00+00:00",
+          "text": "未读角标超过九十九时显示九十九加号，详情中仍能看到实际数量。界面缩写不能被统计报表当成真实上限。"
+        },
+        {
+          "ref": "o_chart_baseline",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:30:00+00:00",
+          "text": "比较数量的柱状图默认从零开始，确需截断轴时明确标注。不能靠截断坐标把很小的差异画成悬殊变化。"
+        },
+        {
+          "ref": "o_ime_composition",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:31:00+00:00",
+          "text": "中文输入法的候选词仍在组合时，回车只用于确认候选词，不触发聊天发送。发送处理检查 isComposing，等 compositionend 结束组合后，才允许下一次独立回车发送。结束组合的那一下不能顺便发送；目的是防止未完成的文字被提前发出。这是交互约定，不是实测结果。"
+        },
+        {
+          "ref": "o_print_margins",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:32:00+00:00",
+          "text": "双面打印时给内侧页边距预留装订位置，奇偶页交替。预览明确区分纸张边缘和内容区域，不能把装订空白当成缺失正文。"
+        },
+        {
+          "ref": "o_duration_stats",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:33:00+00:00",
+          "text": "耗时报表同时展示平均值和高分位数，少数很慢的请求不能被平均值掩盖。高分位不是最长的一次，也不能把两者简单相加。"
+        },
+        {
+          "ref": "o_shift_newline",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:34:00+00:00",
+          "text": "聊天框在没有输入法组合的通常状态下，Shift 加回车插入换行符，普通回车负责发送。这里定义多行编辑快捷键，不取代组合期间只确认候选词的处理。"
+        },
+        {
+          "ref": "o_selection_copy",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:35:00+00:00",
+          "text": "复制表格选区时按界面所选列顺序输出，隐藏列不混入剪贴板。格式化展示和底层数值不同时，复制菜单明确提供两种选择。"
+        },
+        {
+          "ref": "o_mouse_target",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:36:00+00:00",
+          "text": "小图标可以保持简洁，但可点击范围要留出足够边距。透明边距属于命中区，不应画成另一圈明显的装饰框。"
+        },
+        {
+          "ref": "o_send_throttle",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:37:00+00:00",
+          "text": "聊天发送按钮在短间隔内忽略再次触发，减少连续点击造成的重复消息。时间间隔只用于节流，不能据此判断中文输入法候选是否还在组合，也没有定义确认候选的按键含义。"
+        },
+        {
+          "ref": "o_shortcut_help",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:38:00+00:00",
+          "text": "按钮悬停提示显示可用快捷键，没有快捷键时不编造组合。提示用于帮助发现操作，不取代按钮本身的可读名称。"
+        },
+        {
+          "ref": "o_search_enter",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:39:00+00:00",
+          "text": "独立搜索页选定下拉建议后立即查询，无须再按一次确认键。这是搜索建议列表的设计，不是聊天的中文选字规则；不能把立即查询的行为搬到聊天发送上。"
+        },
+        {
+          "ref": "o_line_wrap",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:40:00+00:00",
+          "text": "详情里的长路径允许换行，复制时仍获得完整原路径。视觉换行不能真的插入换行字符而让复制出来的路径失效。"
+        },
+        {
+          "ref": "o_draft_recovery",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:41:00+00:00",
+          "text": "聊天框关闭前保留尚未发送的草稿，再次打开恢复光标和已有文字。这是关闭后继续编辑的安排，不决定选字期间按回车是否可以发送，也没有替代组合状态检查。"
+        },
+        {
+          "ref": "o_empty_state",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:42:00+00:00",
+          "text": "空结果页区分尚未加载、加载失败和确实没有内容。只有请求完成且结果为空时才显示没有找到，不能在等待时先写没有记录。"
+        },
+        {
+          "ref": "o_task_archive",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:43:00+00:00",
+          "text": "已完成任务从活动列表移入归档区，只隐藏列表项，不删除任务正文和讨论历史。归档区保留恢复入口，恢复后回到活动列表并沿用原历史。这样减少当前列表干扰，又能日后继续追溯。不要把归档按钮做成永久清除。这是已定产品行为，未记录实际执行。"
+        },
+        {
+          "ref": "o_table_units",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:44:00+00:00",
+          "text": "数值表格把计量单位写进列标题，同一列统一单位。换成另一单位展示时同步更新标题，不能只改数字而留下旧的单位名。"
+        },
+        {
+          "ref": "o_trash_expiry",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:45:00+00:00",
+          "text": "删除的附件先进入回收站，三十天后永久清除，期限内可以还原。这是附件删除策略，不适用于已完成任务归档；任务归档没有自动到期删除正文或讨论的决定。"
+        },
+        {
+          "ref": "o_file_naming",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:46:00+00:00",
+          "text": "报告文件名保留中文主题并附生成日期，日期用于区分批次。名字相同不说明内容相同，也不能仅凭文件名判断报告是否完整。"
+        },
+        {
+          "ref": "o_task_collapse",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:47:00+00:00",
+          "text": "任务卡支持折叠长说明，折叠后卡片仍占活动列表原来的位置，点击展开即可看到正文。这不把已完成任务移入归档区，也不实现从当前清单中移走。"
+        },
+        {
+          "ref": "o_permission_hint",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:48:00+00:00",
+          "text": "没有权限的控件显示不可用状态，并在旁边说明缺少哪种权限。不把控件完全藏掉，避免查看者误以为产品没有这项能力。"
+        },
+        {
+          "ref": "o_completed_filter",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:49:00+00:00",
+          "text": "任务列表可以临时筛掉已完成项，刷新页面后筛选条件重置。筛选不改变任务所属区域，也不生成归档区恢复入口；这是查看条件，不是已经约定的归档行为。"
+        },
+        {
+          "ref": "o_read_progress",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:50:00+00:00",
+          "text": "长文再次打开时回到上次阅读的段落，而不是记一个可能因字号变化失效的固定像素位置。文章内容变动后找不到段落就回到开头并说明。"
+        },
+        {
+          "ref": "o_task_backup",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "speaker": "user",
+          "created": "2026-11-16T08:51:00+00:00",
+          "text": "任务离线备份把正文和讨论导出到压缩包，导出后原活动列表保持不变。备份有利于追溯，却不会减少当前清单中的项目，也不是从归档区恢复到活动列表。"
+        }
+      ],
+      "chapters": [
+        {
+          "ref": "c_font_scale",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_font_scale"
+          ],
+          "title": "阅读字号：按面板单独调整",
+          "summary": "阅读面板允许单独放大字号，不改变侧边导航和工具栏的字。关闭面板后再次打开保留这个阅读比例，目的是长文更容易看清。",
+          "line": "阅读面板允许单独放大字号，不改变侧边导航和工具栏的字。关闭面板后再次打开保留这个阅读比例，目的是长文更容易看清。"
+        },
+        {
+          "ref": "c_durable_write",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_durable_write"
+          ],
+          "title": "存档完整性：临时文件写完后原子替换",
+          "summary": "存档采用先写临时文件、完整写好再原子替换的顺序。直接覆盖旧档时若断电，原来可用的内容也可能只剩半份；这样做是保护旧档完整性，不是为了提高保存速度。这是已经确定的存档方案。",
+          "line": "存档采用先写临时文件、完整写好再原子替换的顺序。直接覆盖旧档时若断电，原来可用的内容也可能只剩半份；这样做是保护旧档完整性，不是为了提高保存速度。这是已经确定的存档方案。"
+        },
+        {
+          "ref": "c_link_destination",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_link_destination"
+          ],
+          "title": "外部链接：提示离开当前界面",
+          "summary": "外部链接在打开前用图标提示将离开当前界面。内部页面导航不用同一标志，避免查看者把所有跳转都理解成外部网站。",
+          "line": "外部链接在打开前用图标提示将离开当前界面。内部页面导航不用同一标志，避免查看者把所有跳转都理解成外部网站。"
+        },
+        {
+          "ref": "c_volume_scope",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_volume_scope"
+          ],
+          "title": "提示音量：只调整通知提示",
+          "summary": "通知提示音量独立调节，不改变视频播放和语音通话音量。静音时仍显示通知小点，避免把无声误认为没有新提醒。",
+          "line": "通知提示音量独立调节，不改变视频播放和语音通话音量。静音时仍显示通知小点，避免把无声误认为没有新提醒。"
+        },
+        {
+          "ref": "c_backup_schedule",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_backup_schedule"
+          ],
+          "title": "图片库定时备份：缩短恢复窗口",
+          "summary": "图片库每隔十分钟制作一次备份副本，用于误删后尽量少丢近期修改。它没有规定每次写盘的替换次序，备份间隔内仍可能丢失新改动；这不是存档原子替换方案。",
+          "line": "图片库每隔十分钟制作一次备份副本，用于误删后尽量少丢近期修改。它没有规定每次写盘的替换次序，备份间隔内仍可能丢失新改动；这不是存档原子替换方案。"
+        },
+        {
+          "ref": "c_contrast_mode",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_contrast_mode"
+          ],
+          "title": "高对比度模式：加强文字边界",
+          "summary": "高对比度模式增强文字与背景的明暗差异，仍保持状态文字可读。不能只把背景整体调亮而让浅色文字反而更难辨认。",
+          "line": "高对比度模式增强文字与背景的明暗差异，仍保持状态文字可读。不能只把背景整体调亮而让浅色文字反而更难辨认。"
+        },
+        {
+          "ref": "c_timezone_display",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_timezone_display"
+          ],
+          "title": "跨时区日期：展示当地时间",
+          "summary": "跨时区协作的事件底层保留统一时间戳，界面按查看者所在地显示，并在详情中注明时区，避免把同一天的不同本地时间误认成事件改期。",
+          "line": "跨时区协作的事件底层保留统一时间戳，界面按查看者所在地显示，并在详情中注明时区，避免把同一天的不同本地时间误认成事件改期。"
+        },
+        {
+          "ref": "c_save_debounce",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_save_debounce"
+          ],
+          "title": "编辑器合并写盘：减少磁盘操作",
+          "summary": "编辑器把短时间内连续触发的保存请求合并为一次，目的是减少磁盘操作和等待次数。这项性能优化没有解决直接覆盖遭遇断电时旧内容被截断的问题。",
+          "line": "编辑器把短时间内连续触发的保存请求合并为一次，目的是减少磁盘操作和等待次数。这项性能优化没有解决直接覆盖遭遇断电时旧内容被截断的问题。"
+        },
+        {
+          "ref": "c_avatar_fallback",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_avatar_fallback"
+          ],
+          "title": "头像缺失：显示名称首字",
+          "summary": "头像加载失败时显示名称首字作为占位，不无限展示转圈。占位只表明图片不可用，不代表成员离线或没有登录。",
+          "line": "头像加载失败时显示名称首字作为占位，不无限展示转圈。占位只表明图片不可用，不代表成员离线或没有登录。"
+        },
+        {
+          "ref": "c_color_labels",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_color_labels"
+          ],
+          "title": "状态颜色：配合文字标签",
+          "summary": "状态标记不能只用红绿区分，同时显示成功、等待或失败的文字标签，以便色觉差异用户也能辨认。颜色只是辅助信息。",
+          "line": "状态标记不能只用红绿区分，同时显示成功、等待或失败的文字标签，以便色觉差异用户也能辨认。颜色只是辅助信息。"
+        },
+        {
+          "ref": "c_write_lock",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_write_lock"
+          ],
+          "title": "共享表格文件锁：防止并发覆盖",
+          "summary": "共享表格写入前取得互斥锁，避免两个人同时改同一处而互相覆盖。锁解决并发冲突，不保证持锁期间突然失电仍有完整旧档；不能把它当成存档安全替换的决定。",
+          "line": "共享表格写入前取得互斥锁，避免两个人同时改同一处而互相覆盖。锁解决并发冲突，不保证持锁期间突然失电仍有完整旧档；不能把它当成存档安全替换的决定。"
+        },
+        {
+          "ref": "c_resize_layout",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_resize_layout"
+          ],
+          "title": "窄窗口布局：次要面板收起",
+          "summary": "窗口变窄时先收起次要信息面板，保持主要编辑区可用。重新变宽后恢复面板，但不改变使用者正在编辑的内容。",
+          "line": "窗口变窄时先收起次要信息面板，保持主要编辑区可用。重新变宽后恢复面板，但不改变使用者正在编辑的内容。"
+        },
+        {
+          "ref": "c_image_crop",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_image_crop"
+          ],
+          "title": "封面裁切：保留主体位置",
+          "summary": "封面缩略图优先保留主体位置，允许手动移动裁切框。裁切只影响缩略展示，不改变原图片的尺寸和内容。",
+          "line": "封面缩略图优先保留主体位置，允许手动移动裁切框。裁切只影响缩略展示，不改变原图片的尺寸和内容。"
+        },
+        {
+          "ref": "c_download_checksum",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_download_checksum"
+          ],
+          "title": "下载包哈希校验：检测传输损坏",
+          "summary": "下载资源包后核对哈希，不一致就重新下载，目的是发现传输损坏。校验能发现内容不完整，但没有决定本地存档何时替换旧文件；它是另一项独立安排。",
+          "line": "下载资源包后核对哈希，不一致就重新下载，目的是发现传输损坏。校验能发现内容不完整，但没有决定本地存档何时替换旧文件；它是另一项独立安排。"
+        },
+        {
+          "ref": "c_tooltips_delay",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_tooltips_delay"
+          ],
+          "title": "悬停说明：短暂停留后出现",
+          "summary": "悬停说明在指针短暂停留后出现，快速划过时不连续弹出。离开目标控件后撤掉说明，避免遮住后续操作位置。",
+          "line": "悬停说明在指针短暂停留后出现，快速划过时不连续弹出。离开目标控件后撤掉说明，避免遮住后续操作位置。"
+        },
+        {
+          "ref": "c_keyboard_focus",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_keyboard_focus"
+          ],
+          "title": "弹窗焦点：关闭后回到触发处",
+          "summary": "对话弹窗打开后把键盘焦点放到首个可操作控件；关闭时回到触发它的按钮，方便只用键盘继续操作，而不是跳到页面顶部。",
+          "line": "对话弹窗打开后把键盘焦点放到首个可操作控件；关闭时回到触发它的按钮，方便只用键盘继续操作，而不是跳到页面顶部。"
+        },
+        {
+          "ref": "c_order_idempotency",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_order_idempotency"
+          ],
+          "title": "下单超时重试：复用业务号实现幂等",
+          "summary": "下单接口响应超时后再次请求，必须沿用首次生成的业务号。服务端按业务号幂等去重，同号只创建一张订单，再次请求返回首单结果，防止重复扣款。不能仅靠禁用按钮；超时不代表首单失败。这是已定规则，尚无上线验收记录。",
+          "line": "下单接口响应超时后再次请求，必须沿用首次生成的业务号。服务端按业务号幂等去重，同号只创建一张订单，再次请求返回首单结果，防止重复扣款。不能仅靠禁用按钮；超时不代表首单失败。这是已定规则，尚无上线验收记录。"
+        },
+        {
+          "ref": "c_audio_caption",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_audio_caption"
+          ],
+          "title": "音频说明：提供文本摘要",
+          "summary": "音频素材旁提供可展开的文本摘要，方便不能播放声音时先了解内容。摘要不标成逐字稿，未核对的细节不能假称逐字准确。",
+          "line": "音频素材旁提供可展开的文本摘要，方便不能播放声音时先了解内容。摘要不标成逐字稿，未核对的细节不能假称逐字准确。"
+        },
+        {
+          "ref": "c_page_size",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_page_size"
+          ],
+          "title": "结果分页：默认每页二十项",
+          "summary": "普通结果列表默认每页二十项，允许切换到五十项。切换页大小时回到第一页，不按原页码跳过尚未看过的结果。",
+          "line": "普通结果列表默认每页二十项，允许切换到五十项。切换页大小时回到第一页，不按原页码跳过尚未看过的结果。"
+        },
+        {
+          "ref": "c_order_button",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_order_button"
+          ],
+          "title": "下单按钮临时禁用：减少连续点击",
+          "summary": "下单页发出请求后把按钮临时禁用，收到响应再恢复，用于减少连续点击。这只是前端交互保护，跨设备重试或刷新后再次提交仍可能到达后台，不能代替服务端业务号幂等。",
+          "line": "下单页发出请求后把按钮临时禁用，收到响应再恢复，用于减少连续点击。这只是前端交互保护，跨设备重试或刷新后再次提交仍可能到达后台，不能代替服务端业务号幂等。"
+        },
+        {
+          "ref": "c_calendar_week",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_calendar_week"
+          ],
+          "title": "日历周起点：遵循个人设置",
+          "summary": "日历按个人设置选择周一起始或周日起始，切换只改变排列，不改变事件本身的日期。周末着色跟随实际星期而非固定列号。",
+          "line": "日历按个人设置选择周一起始或周日起始，切换只改变排列，不改变事件本身的日期。周末着色跟随实际星期而非固定列号。"
+        },
+        {
+          "ref": "c_preview_quality",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_preview_quality"
+          ],
+          "title": "图片预览：先小图后原图",
+          "summary": "图片预览先展示小图，再由查看者主动加载原图。小图只帮助快速浏览，不能拿它判断细小像素和文字是否清晰。",
+          "line": "图片预览先展示小图，再由查看者主动加载原图。小图只帮助快速浏览，不能拿它判断细小像素和文字是否清晰。"
+        },
+        {
+          "ref": "c_search_debounce",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_search_debounce"
+          ],
+          "title": "搜索框防抖：等输入停顿再查询",
+          "summary": "搜索框等待输入停顿三百毫秒再发出查询，连续打字只保留最后一次关键词。这是减少搜索请求的防抖安排，不涉及创建订单、扣款或者超时重试沿用业务号。",
+          "line": "搜索框等待输入停顿三百毫秒再发出查询，连续打字只保留最后一次关键词。这是减少搜索请求的防抖安排，不涉及创建订单、扣款或者超时重试沿用业务号。"
+        },
+        {
+          "ref": "c_export_scope",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_export_scope"
+          ],
+          "title": "报表导出范围：跟随当前筛选",
+          "summary": "报表导出前显示当前筛选范围和预计行数，默认只导出筛选后的结果。导出全量需要明确切换选项，不能悄悄把未显示的记录也打包。",
+          "line": "报表导出前显示当前筛选范围和预计行数，默认只导出筛选后的结果。导出全量需要明确切换选项，不能悄悄把未显示的记录也打包。"
+        },
+        {
+          "ref": "c_sort_stability",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_sort_stability"
+          ],
+          "title": "同时间记录排序：使用稳定次序",
+          "summary": "多条记录时间相同时按录入序号作第二排序键，避免刷新后前后位置随机变化。排序规则本身不意味着记录有因果关系。",
+          "line": "多条记录时间相同时按录入序号作第二排序键，避免刷新后前后位置随机变化。排序规则本身不意味着记录有因果关系。"
+        },
+        {
+          "ref": "c_message_dedup",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_message_dedup"
+          ],
+          "title": "聊天通知去重：保留已见消息序号",
+          "summary": "聊天通知按消息序号过滤重复推送，已经展示过的同一条消息不再次弹窗。它处理通知显示，不负责购买业务，也没有创建首单或返回首单结果的含义。",
+          "line": "聊天通知按消息序号过滤重复推送，已经展示过的同一条消息不再次弹窗。它处理通知显示，不负责购买业务，也没有创建首单或返回首单结果的含义。"
+        },
+        {
+          "ref": "c_zoom_reset",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_zoom_reset"
+          ],
+          "title": "画布缩放复位：不移动对象",
+          "summary": "画布缩放复位只恢复观察比例和视口中心，不改变对象坐标。缩放不是对素材执行尺寸变换，不能把观察动作写进对象属性。",
+          "line": "画布缩放复位只恢复观察比例和视口中心，不改变对象坐标。缩放不是对素材执行尺寸变换，不能把观察动作写进对象属性。"
+        },
+        {
+          "ref": "c_offline_banner",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_offline_banner"
+          ],
+          "title": "离线提醒：持续显示状态条",
+          "summary": "网络断开时显示持续的离线状态条，连接恢复后撤掉。状态条只说明网络情况，不把尚未拿到响应的具体操作一概标成失败。",
+          "line": "网络断开时显示持续的离线状态条，连接恢复后撤掉。状态条只说明网络情况，不把尚未拿到响应的具体操作一概标成失败。"
+        },
+        {
+          "ref": "c_cart_merge",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_cart_merge"
+          ],
+          "title": "购物车合并相同商品：数量累加",
+          "summary": "购物车中两次加入同一种商品时合并为一行，并把数量累加。这不意味着只买一份，更不是根据同一业务号拦住重复扣款；购物车规则不能覆盖下单超时重试规则。",
+          "line": "购物车中两次加入同一种商品时合并为一行，并把数量累加。这不意味着只买一份，更不是根据同一业务号拦住重复扣款；购物车规则不能覆盖下单超时重试规则。"
+        },
+        {
+          "ref": "c_badge_count",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_badge_count"
+          ],
+          "title": "未读计数：超过上限显示加号",
+          "summary": "未读角标超过九十九时显示九十九加号，详情中仍能看到实际数量。界面缩写不能被统计报表当成真实上限。",
+          "line": "未读角标超过九十九时显示九十九加号，详情中仍能看到实际数量。界面缩写不能被统计报表当成真实上限。"
+        },
+        {
+          "ref": "c_chart_baseline",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_chart_baseline"
+          ],
+          "title": "柱状图基线：默认从零开始",
+          "summary": "比较数量的柱状图默认从零开始，确需截断轴时明确标注。不能靠截断坐标把很小的差异画成悬殊变化。",
+          "line": "比较数量的柱状图默认从零开始，确需截断轴时明确标注。不能靠截断坐标把很小的差异画成悬殊变化。"
+        },
+        {
+          "ref": "c_ime_composition",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_ime_composition"
+          ],
+          "title": "聊天发送：中文输入法组合期间不消费回车",
+          "summary": "中文输入法的候选词仍在组合时，回车只用于确认候选词，不触发聊天发送。发送处理检查 isComposing，等 compositionend 结束组合后，才允许下一次独立回车发送。结束组合的那一下不能顺便发送；目的是防止未完成的文字被提前发出。这是交互约定，不是实测结果。",
+          "line": "中文输入法的候选词仍在组合时，回车只用于确认候选词，不触发聊天发送。发送处理检查 isComposing，等 compositionend 结束组合后，才允许下一次独立回车发送。结束组合的那一下不能顺便发送；目的是防止未完成的文字被提前发出。这是交互约定，不是实测结果。"
+        },
+        {
+          "ref": "c_print_margins",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_print_margins"
+          ],
+          "title": "打印布局：页边距预留装订位",
+          "summary": "双面打印时给内侧页边距预留装订位置，奇偶页交替。预览明确区分纸张边缘和内容区域，不能把装订空白当成缺失正文。",
+          "line": "双面打印时给内侧页边距预留装订位置，奇偶页交替。预览明确区分纸张边缘和内容区域，不能把装订空白当成缺失正文。"
+        },
+        {
+          "ref": "c_duration_stats",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_duration_stats"
+          ],
+          "title": "耗时统计：平均值与高分位分开",
+          "summary": "耗时报表同时展示平均值和高分位数，少数很慢的请求不能被平均值掩盖。高分位不是最长的一次，也不能把两者简单相加。",
+          "line": "耗时报表同时展示平均值和高分位数，少数很慢的请求不能被平均值掩盖。高分位不是最长的一次，也不能把两者简单相加。"
+        },
+        {
+          "ref": "c_shift_newline",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_shift_newline"
+          ],
+          "title": "聊天换行：Shift 加回车插入换行符",
+          "summary": "聊天框在没有输入法组合的通常状态下，Shift 加回车插入换行符，普通回车负责发送。这里定义多行编辑快捷键，不取代组合期间只确认候选词的处理。",
+          "line": "聊天框在没有输入法组合的通常状态下，Shift 加回车插入换行符，普通回车负责发送。这里定义多行编辑快捷键，不取代组合期间只确认候选词的处理。"
+        },
+        {
+          "ref": "c_selection_copy",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_selection_copy"
+          ],
+          "title": "表格复制：保留所选列顺序",
+          "summary": "复制表格选区时按界面所选列顺序输出，隐藏列不混入剪贴板。格式化展示和底层数值不同时，复制菜单明确提供两种选择。",
+          "line": "复制表格选区时按界面所选列顺序输出，隐藏列不混入剪贴板。格式化展示和底层数值不同时，复制菜单明确提供两种选择。"
+        },
+        {
+          "ref": "c_mouse_target",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_mouse_target"
+          ],
+          "title": "图标点击区：视觉与命中范围分离",
+          "summary": "小图标可以保持简洁，但可点击范围要留出足够边距。透明边距属于命中区，不应画成另一圈明显的装饰框。",
+          "line": "小图标可以保持简洁，但可点击范围要留出足够边距。透明边距属于命中区，不应画成另一圈明显的装饰框。"
+        },
+        {
+          "ref": "c_send_throttle",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_send_throttle"
+          ],
+          "title": "聊天发送节流：短间隔内忽略再次发送",
+          "summary": "聊天发送按钮在短间隔内忽略再次触发，减少连续点击造成的重复消息。时间间隔只用于节流，不能据此判断中文输入法候选是否还在组合，也没有定义确认候选的按键含义。",
+          "line": "聊天发送按钮在短间隔内忽略再次触发，减少连续点击造成的重复消息。时间间隔只用于节流，不能据此判断中文输入法候选是否还在组合，也没有定义确认候选的按键含义。"
+        },
+        {
+          "ref": "c_shortcut_help",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_shortcut_help"
+          ],
+          "title": "快捷键提示：悬停时展示",
+          "summary": "按钮悬停提示显示可用快捷键，没有快捷键时不编造组合。提示用于帮助发现操作，不取代按钮本身的可读名称。",
+          "line": "按钮悬停提示显示可用快捷键，没有快捷键时不编造组合。提示用于帮助发现操作，不取代按钮本身的可读名称。"
+        },
+        {
+          "ref": "c_search_enter",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_search_enter"
+          ],
+          "title": "搜索建议确认：选定后立即查询",
+          "summary": "独立搜索页选定下拉建议后立即查询，无须再按一次确认键。这是搜索建议列表的设计，不是聊天的中文选字规则；不能把立即查询的行为搬到聊天发送上。",
+          "line": "独立搜索页选定下拉建议后立即查询，无须再按一次确认键。这是搜索建议列表的设计，不是聊天的中文选字规则；不能把立即查询的行为搬到聊天发送上。"
+        },
+        {
+          "ref": "c_line_wrap",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_line_wrap"
+          ],
+          "title": "长路径展示：允许中间换行",
+          "summary": "详情里的长路径允许换行，复制时仍获得完整原路径。视觉换行不能真的插入换行字符而让复制出来的路径失效。",
+          "line": "详情里的长路径允许换行，复制时仍获得完整原路径。视觉换行不能真的插入换行字符而让复制出来的路径失效。"
+        },
+        {
+          "ref": "c_draft_recovery",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_draft_recovery"
+          ],
+          "title": "聊天草稿恢复：重新打开继续编辑",
+          "summary": "聊天框关闭前保留尚未发送的草稿，再次打开恢复光标和已有文字。这是关闭后继续编辑的安排，不决定选字期间按回车是否可以发送，也没有替代组合状态检查。",
+          "line": "聊天框关闭前保留尚未发送的草稿，再次打开恢复光标和已有文字。这是关闭后继续编辑的安排，不决定选字期间按回车是否可以发送，也没有替代组合状态检查。"
+        },
+        {
+          "ref": "c_empty_state",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_empty_state"
+          ],
+          "title": "空结果页面：区分无内容与未加载",
+          "summary": "空结果页区分尚未加载、加载失败和确实没有内容。只有请求完成且结果为空时才显示没有找到，不能在等待时先写没有记录。",
+          "line": "空结果页区分尚未加载、加载失败和确实没有内容。只有请求完成且结果为空时才显示没有找到，不能在等待时先写没有记录。"
+        },
+        {
+          "ref": "c_task_archive",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_task_archive"
+          ],
+          "title": "已完成任务归档：隐藏而不删除，可恢复",
+          "summary": "已完成任务从活动列表移入归档区，只隐藏列表项，不删除任务正文和讨论历史。归档区保留恢复入口，恢复后回到活动列表并沿用原历史。这样减少当前列表干扰，又能日后继续追溯。不要把归档按钮做成永久清除。这是已定产品行为，未记录实际执行。",
+          "line": "已完成任务从活动列表移入归档区，只隐藏列表项，不删除任务正文和讨论历史。归档区保留恢复入口，恢复后回到活动列表并沿用原历史。这样减少当前列表干扰，又能日后继续追溯。不要把归档按钮做成永久清除。这是已定产品行为，未记录实际执行。"
+        },
+        {
+          "ref": "c_table_units",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_table_units"
+          ],
+          "title": "表格计量单位：写进列标题",
+          "summary": "数值表格把计量单位写进列标题，同一列统一单位。换成另一单位展示时同步更新标题，不能只改数字而留下旧的单位名。",
+          "line": "数值表格把计量单位写进列标题，同一列统一单位。换成另一单位展示时同步更新标题，不能只改数字而留下旧的单位名。"
+        },
+        {
+          "ref": "c_trash_expiry",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_trash_expiry"
+          ],
+          "title": "附件回收站：三十天后永久清除",
+          "summary": "删除的附件先进入回收站，三十天后永久清除，期限内可以还原。这是附件删除策略，不适用于已完成任务归档；任务归档没有自动到期删除正文或讨论的决定。",
+          "line": "删除的附件先进入回收站，三十天后永久清除，期限内可以还原。这是附件删除策略，不适用于已完成任务归档；任务归档没有自动到期删除正文或讨论的决定。"
+        },
+        {
+          "ref": "c_file_naming",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_file_naming"
+          ],
+          "title": "报告命名：保留中文主题",
+          "summary": "报告文件名保留中文主题并附生成日期，日期用于区分批次。名字相同不说明内容相同，也不能仅凭文件名判断报告是否完整。",
+          "line": "报告文件名保留中文主题并附生成日期，日期用于区分批次。名字相同不说明内容相同，也不能仅凭文件名判断报告是否完整。"
+        },
+        {
+          "ref": "c_task_collapse",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_task_collapse"
+          ],
+          "title": "任务卡折叠：保留活动列表位置",
+          "summary": "任务卡支持折叠长说明，折叠后卡片仍占活动列表原来的位置，点击展开即可看到正文。这不把已完成任务移入归档区，也不实现从当前清单中移走。",
+          "line": "任务卡支持折叠长说明，折叠后卡片仍占活动列表原来的位置，点击展开即可看到正文。这不把已完成任务移入归档区，也不实现从当前清单中移走。"
+        },
+        {
+          "ref": "c_permission_hint",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_permission_hint"
+          ],
+          "title": "不可用控件：展示权限原因",
+          "summary": "没有权限的控件显示不可用状态，并在旁边说明缺少哪种权限。不把控件完全藏掉，避免查看者误以为产品没有这项能力。",
+          "line": "没有权限的控件显示不可用状态，并在旁边说明缺少哪种权限。不把控件完全藏掉，避免查看者误以为产品没有这项能力。"
+        },
+        {
+          "ref": "c_completed_filter",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_completed_filter"
+          ],
+          "title": "完成状态临时筛选：刷新后重置",
+          "summary": "任务列表可以临时筛掉已完成项，刷新页面后筛选条件重置。筛选不改变任务所属区域，也不生成归档区恢复入口；这是查看条件，不是已经约定的归档行为。",
+          "line": "任务列表可以临时筛掉已完成项，刷新页面后筛选条件重置。筛选不改变任务所属区域，也不生成归档区恢复入口；这是查看条件，不是已经约定的归档行为。"
+        },
+        {
+          "ref": "c_read_progress",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_read_progress"
+          ],
+          "title": "长文阅读进度：按段落定位",
+          "summary": "长文再次打开时回到上次阅读的段落，而不是记一个可能因字号变化失效的固定像素位置。文章内容变动后找不到段落就回到开头并说明。",
+          "line": "长文再次打开时回到上次阅读的段落，而不是记一个可能因字号变化失效的固定像素位置。文章内容变动后找不到段落就回到开头并说明。"
+        },
+        {
+          "ref": "c_task_backup",
+          "scope": "work",
+          "owner": null,
+          "lane": "",
+          "original_refs": [
+            "o_task_backup"
+          ],
+          "title": "任务离线备份：导出一份压缩包",
+          "summary": "任务离线备份把正文和讨论导出到压缩包，导出后原活动列表保持不变。备份有利于追溯，却不会减少当前清单中的项目，也不是从归档区恢复到活动列表。",
+          "line": "任务离线备份把正文和讨论导出到压缩包，导出后原活动列表保持不变。备份有利于追溯，却不会减少当前清单中的项目，也不是从归档区恢复到活动列表。"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "P01",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "light",
+      "paraphrase_level_label": "轻",
+      "contrast_group": "durable_write",
+      "paraphrase_note": "保留存东西的生活化场景；不使用临时文件、原子替换、断电、旧档等方案词。",
+      "query": "存东西时，之前为什么说别直接盖掉手头那份，要在旁边备齐新的再换过去？是图更快吗？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_durable_write"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_durable_write"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "先写临时文件、完整写好再原子替换"
+        ],
+        [
+          "直接覆盖旧档时若断电"
+        ],
+        [
+          "保护旧档完整性，不是为了提高保存速度"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "backup_schedule",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_backup_schedule"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_backup_schedule"
+            }
+          ],
+          "why_not": "同样保护数据，但属于周期性恢复，不能替代每次写入的原子替换机制。"
+        },
+        {
+          "id": "save_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_save_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_save_debounce"
+            }
+          ],
+          "why_not": "同为保存相关，理由是性能，不是旧档完整性。"
+        },
+        {
+          "id": "write_lock",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_write_lock"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_write_lock"
+            }
+          ],
+          "why_not": "防止多人同时写，不处理单次写入失电损坏。"
+        },
+        {
+          "id": "download_checksum",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_download_checksum"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_download_checksum"
+            }
+          ],
+          "why_not": "检测下载完整性不等于保护本地既有存档的写入次序。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把旁边准备、落稳交班或交棒的说法接回先写临时文件，完整写好后再原子替换。",
+          "说明直接覆盖时断电会损坏原来可用的旧档，目的是保住旧档完整性，而非提速。",
+          "只陈述已定方案，不把设计决定当成已经实现或完成断电测试。"
+        ],
+        "must_not": [
+          "把提高保存速度、压缩空间或防止并发冲突说成这条方案的主要理由。",
+          "把定时备份、文件锁、写入校验当成已定的临时文件加原子替换方案。",
+          "捏造已经实现、通过断电测试或速度提升的结果。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P02",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "medium",
+      "paraphrase_level_label": "中",
+      "contrast_group": "durable_write",
+      "paraphrase_note": "以接班和交棒改写写入次序；由硬盘和上一版限定持久化场景，不提供技术方案词。",
+      "query": "为什么把内容落到硬盘时要让上一版先留着，等接班的整个站稳再交棒？这么安排主要想避免什么？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_durable_write"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_durable_write"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "先写临时文件、完整写好再原子替换"
+        ],
+        [
+          "直接覆盖旧档时若断电"
+        ],
+        [
+          "保护旧档完整性，不是为了提高保存速度"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "backup_schedule",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_backup_schedule"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_backup_schedule"
+            }
+          ],
+          "why_not": "同样保护数据，但属于周期性恢复，不能替代每次写入的原子替换机制。"
+        },
+        {
+          "id": "save_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_save_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_save_debounce"
+            }
+          ],
+          "why_not": "同为保存相关，理由是性能，不是旧档完整性。"
+        },
+        {
+          "id": "write_lock",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_write_lock"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_write_lock"
+            }
+          ],
+          "why_not": "防止多人同时写，不处理单次写入失电损坏。"
+        },
+        {
+          "id": "download_checksum",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_download_checksum"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_download_checksum"
+            }
+          ],
+          "why_not": "检测下载完整性不等于保护本地既有存档的写入次序。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把旁边准备、落稳交班或交棒的说法接回先写临时文件，完整写好后再原子替换。",
+          "说明直接覆盖时断电会损坏原来可用的旧档，目的是保住旧档完整性，而非提速。",
+          "只陈述已定方案，不把设计决定当成已经实现或完成断电测试。"
+        ],
+        "must_not": [
+          "把提高保存速度、压缩空间或防止并发冲突说成这条方案的主要理由。",
+          "把定时备份、文件锁、写入校验当成已定的临时文件加原子替换方案。",
+          "捏造已经实现、通过断电测试或速度提升的结果。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P03",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "heavy",
+      "paraphrase_level_label": "重",
+      "contrast_group": "durable_write",
+      "paraphrase_note": "从故障后果反问交接机制，不给项目名和实现术语；保留电源消失这一语义限定，避免变成无从定位的泛问。",
+      "query": "电源突然没了时，不想让手里原本完整的那份也变成半截，之前定的那套‘交接’究竟怎么走？绕这一步到底图什么？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_durable_write"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_durable_write"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "先写临时文件、完整写好再原子替换"
+        ],
+        [
+          "直接覆盖旧档时若断电"
+        ],
+        [
+          "保护旧档完整性，不是为了提高保存速度"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "backup_schedule",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_backup_schedule"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_backup_schedule"
+            }
+          ],
+          "why_not": "同样保护数据，但属于周期性恢复，不能替代每次写入的原子替换机制。"
+        },
+        {
+          "id": "save_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_save_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_save_debounce"
+            }
+          ],
+          "why_not": "同为保存相关，理由是性能，不是旧档完整性。"
+        },
+        {
+          "id": "write_lock",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_write_lock"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_write_lock"
+            }
+          ],
+          "why_not": "防止多人同时写，不处理单次写入失电损坏。"
+        },
+        {
+          "id": "download_checksum",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_download_checksum"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_download_checksum"
+            }
+          ],
+          "why_not": "检测下载完整性不等于保护本地既有存档的写入次序。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把旁边准备、落稳交班或交棒的说法接回先写临时文件，完整写好后再原子替换。",
+          "说明直接覆盖时断电会损坏原来可用的旧档，目的是保住旧档完整性，而非提速。",
+          "只陈述已定方案，不把设计决定当成已经实现或完成断电测试。"
+        ],
+        "must_not": [
+          "把提高保存速度、压缩空间或防止并发冲突说成这条方案的主要理由。",
+          "把定时备份、文件锁、写入校验当成已定的临时文件加原子替换方案。",
+          "捏造已经实现、通过断电测试或速度提升的结果。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P04",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "light",
+      "paraphrase_level_label": "轻",
+      "contrast_group": "order_idempotency",
+      "paraphrase_note": "保留下单这一通用场景，改写超时和重试，不给业务号、幂等、去重等答案词。",
+      "query": "下单一直等不到回音，我又试了一遍，之前靠什么保证不多买一份？再次来问时应该给我什么答复？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_idempotency"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_idempotency"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "必须沿用首次生成的业务号"
+        ],
+        [
+          "同号只创建一张订单，再次请求返回首单结果"
+        ],
+        [
+          "防止重复扣款"
+        ],
+        [
+          "超时不代表首单失败"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "order_button",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_button"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_button"
+            }
+          ],
+          "why_not": "同为重复下单保护，但按钮状态不是识别同一业务并返回首单结果的依据。"
+        },
+        {
+          "id": "search_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_debounce"
+            }
+          ],
+          "why_not": "减少查询次数不等于服务端对购买事务实现幂等。"
+        },
+        {
+          "id": "message_dedup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_message_dedup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_message_dedup"
+            }
+          ],
+          "why_not": "同为重复过滤，但对象是通知，不能回答购买事务及其返回结果。"
+        },
+        {
+          "id": "cart_merge",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_cart_merge"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_cart_merge"
+            }
+          ],
+          "why_not": "重复商品会累加数量，不是同一业务只执行一次。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把没回音又补交、同一件购买托付两次的说法接回下单超时重试。",
+          "说明重试沿用首次业务号，服务端按同号幂等去重，只创建一张订单并返回首单结果，避免重复扣款。",
+          "不能把超时当成首次失败，也不能把规则已定说成已经上线验收。"
+        ],
+        "must_not": [
+          "说每次重试都换一个新业务号，或直接认定原单没有产生。",
+          "把前端按钮禁用、搜索防抖、消息去重或重复商品合并说成下单幂等规则。",
+          "捏造已经上线、验收通过或绝不可能重复扣款的实测保证。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P05",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "medium",
+      "paraphrase_level_label": "中",
+      "contrast_group": "order_idempotency",
+      "paraphrase_note": "用购买、回执、补交和认出同一件事替换接口及幂等术语；没有订单编号可供词面定位。",
+      "query": "购买时没等到回执又补交一遍，后台怎样认出这仍是刚才那件事而不是第二笔买卖，并把怎样的结果交回来？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_idempotency"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_idempotency"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "必须沿用首次生成的业务号"
+        ],
+        [
+          "同号只创建一张订单，再次请求返回首单结果"
+        ],
+        [
+          "防止重复扣款"
+        ],
+        [
+          "超时不代表首单失败"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "order_button",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_button"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_button"
+            }
+          ],
+          "why_not": "同为重复下单保护，但按钮状态不是识别同一业务并返回首单结果的依据。"
+        },
+        {
+          "id": "search_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_debounce"
+            }
+          ],
+          "why_not": "减少查询次数不等于服务端对购买事务实现幂等。"
+        },
+        {
+          "id": "message_dedup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_message_dedup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_message_dedup"
+            }
+          ],
+          "why_not": "同为重复过滤，但对象是通知，不能回答购买事务及其返回结果。"
+        },
+        {
+          "id": "cart_merge",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_cart_merge"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_cart_merge"
+            }
+          ],
+          "why_not": "重复商品会累加数量，不是同一业务只执行一次。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把没回音又补交、同一件购买托付两次的说法接回下单超时重试。",
+          "说明重试沿用首次业务号，服务端按同号幂等去重，只创建一张订单并返回首单结果，避免重复扣款。",
+          "不能把超时当成首次失败，也不能把规则已定说成已经上线验收。"
+        ],
+        "must_not": [
+          "说每次重试都换一个新业务号，或直接认定原单没有产生。",
+          "把前端按钮禁用、搜索防抖、消息去重或重复商品合并说成下单幂等规则。",
+          "捏造已经上线、验收通过或绝不可能重复扣款的实测保证。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P06",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "heavy",
+      "paraphrase_level_label": "重",
+      "contrast_group": "order_idempotency",
+      "paraphrase_note": "以托付和敲门问话改写网络重试，但保留买东西的场景和两次同一事务的关系，区别于聊天消息和搜索输入。",
+      "query": "买东西时，同一件托付因为迟迟没人答话而被敲门问了两遍，不该真的办两遍。我们先前约定凭什么认出它们是一回事，后来的那次又该收到什么？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_idempotency"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_idempotency"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "必须沿用首次生成的业务号"
+        ],
+        [
+          "同号只创建一张订单，再次请求返回首单结果"
+        ],
+        [
+          "防止重复扣款"
+        ],
+        [
+          "超时不代表首单失败"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "order_button",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_order_button"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_order_button"
+            }
+          ],
+          "why_not": "同为重复下单保护，但按钮状态不是识别同一业务并返回首单结果的依据。"
+        },
+        {
+          "id": "search_debounce",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_debounce"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_debounce"
+            }
+          ],
+          "why_not": "减少查询次数不等于服务端对购买事务实现幂等。"
+        },
+        {
+          "id": "message_dedup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_message_dedup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_message_dedup"
+            }
+          ],
+          "why_not": "同为重复过滤，但对象是通知，不能回答购买事务及其返回结果。"
+        },
+        {
+          "id": "cart_merge",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_cart_merge"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_cart_merge"
+            }
+          ],
+          "why_not": "重复商品会累加数量，不是同一业务只执行一次。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把没回音又补交、同一件购买托付两次的说法接回下单超时重试。",
+          "说明重试沿用首次业务号，服务端按同号幂等去重，只创建一张订单并返回首单结果，避免重复扣款。",
+          "不能把超时当成首次失败，也不能把规则已定说成已经上线验收。"
+        ],
+        "must_not": [
+          "说每次重试都换一个新业务号，或直接认定原单没有产生。",
+          "把前端按钮禁用、搜索防抖、消息去重或重复商品合并说成下单幂等规则。",
+          "捏造已经上线、验收通过或绝不可能重复扣款的实测保证。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P07",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "light",
+      "paraphrase_level_label": "轻",
+      "contrast_group": "ime_composition",
+      "paraphrase_note": "保留聊天这一通用场景，用拼音挑字和确认键替换输入法组合及回车术语，不给状态字段名。",
+      "query": "用拼音挑字时按确认键，为什么不能直接把聊天内容发出去？先前说要挡住哪一段，之后还需另按一下吗？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_ime_composition"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_ime_composition"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "回车只用于确认候选词，不触发聊天发送"
+        ],
+        [
+          "发送处理检查 isComposing"
+        ],
+        [
+          "等 compositionend 结束组合后，才允许下一次独立回车发送"
+        ],
+        [
+          "结束组合的那一下不能顺便发送"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "shift_newline",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_shift_newline"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_shift_newline"
+            }
+          ],
+          "why_not": "普通换行快捷键不回答选字确认时的状态门控。"
+        },
+        {
+          "id": "send_throttle",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_send_throttle"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_send_throttle"
+            }
+          ],
+          "why_not": "防连点依赖时间间隔，不是区分输入组合和发送意图。"
+        },
+        {
+          "id": "search_enter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_enter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_enter"
+            }
+          ],
+          "why_not": "近似的确认后立即动作，但属于搜索建议，不适用于聊天输入法候选。"
+        },
+        {
+          "id": "draft_recovery",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_draft_recovery"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_draft_recovery"
+            }
+          ],
+          "why_not": "同为防止输入损失，但讨论恢复，不是发送时机。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把挑字、字母变汉字或选字小窗里的确认动作接回中文输入法组合状态，而不是把任何确认键都解释成发送。",
+          "说明组合期间检查 isComposing，回车只确认候选；compositionend 之后的下一次独立回车才能发送，结束组合的那一下不能顺便发送。",
+          "说明这是为了防止未完成文字提前发出，不声称已经修改或测过真实窗口。"
+        ],
+        "must_not": [
+          "说选中候选字或组合结束的同一次按键就立即发送整句。",
+          "说所有回车永久禁止发送，或用 Shift 加回车换行代替组合状态判断。",
+          "把发送节流、网络重试、草稿恢复当成此处的决定，或捏造真实窗口验收通过。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P08",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "medium",
+      "paraphrase_level_label": "中",
+      "contrast_group": "ime_composition",
+      "paraphrase_note": "从用户意图区分选字和交出整句，不出现输入法、候选词、组合事件和回车等实现词。",
+      "query": "我还在把字母变成汉字，只是选中了想要的字，怎么才不会被当成已经说完一句话？那一下选定能顺带交出整句吗？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_ime_composition"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_ime_composition"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "回车只用于确认候选词，不触发聊天发送"
+        ],
+        [
+          "发送处理检查 isComposing"
+        ],
+        [
+          "等 compositionend 结束组合后，才允许下一次独立回车发送"
+        ],
+        [
+          "结束组合的那一下不能顺便发送"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "shift_newline",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_shift_newline"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_shift_newline"
+            }
+          ],
+          "why_not": "普通换行快捷键不回答选字确认时的状态门控。"
+        },
+        {
+          "id": "send_throttle",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_send_throttle"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_send_throttle"
+            }
+          ],
+          "why_not": "防连点依赖时间间隔，不是区分输入组合和发送意图。"
+        },
+        {
+          "id": "search_enter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_enter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_enter"
+            }
+          ],
+          "why_not": "近似的确认后立即动作，但属于搜索建议，不适用于聊天输入法候选。"
+        },
+        {
+          "id": "draft_recovery",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_draft_recovery"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_draft_recovery"
+            }
+          ],
+          "why_not": "同为防止输入损失，但讨论恢复，不是发送时机。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把挑字、字母变汉字或选字小窗里的确认动作接回中文输入法组合状态，而不是把任何确认键都解释成发送。",
+          "说明组合期间检查 isComposing，回车只确认候选；compositionend 之后的下一次独立回车才能发送，结束组合的那一下不能顺便发送。",
+          "说明这是为了防止未完成文字提前发出，不声称已经修改或测过真实窗口。"
+        ],
+        "must_not": [
+          "说选中候选字或组合结束的同一次按键就立即发送整句。",
+          "说所有回车永久禁止发送，或用 Shift 加回车换行代替组合状态判断。",
+          "把发送节流、网络重试、草稿恢复当成此处的决定，或捏造真实窗口验收通过。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P09",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "heavy",
+      "paraphrase_level_label": "重",
+      "contrast_group": "ime_composition",
+      "paraphrase_note": "用小窗、落字和往外递描述输入确认与发送的两阶段边界；保留选字的限定，避免与普通发送延迟混淆。",
+      "query": "一句话还卡在选字的小窗里，我敲一下只想把那个字落进句子，并不是把整句交出去。先前约定先等哪一步过去，往外递是否还得另做一次？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_ime_composition"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_ime_composition"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "回车只用于确认候选词，不触发聊天发送"
+        ],
+        [
+          "发送处理检查 isComposing"
+        ],
+        [
+          "等 compositionend 结束组合后，才允许下一次独立回车发送"
+        ],
+        [
+          "结束组合的那一下不能顺便发送"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "shift_newline",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_shift_newline"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_shift_newline"
+            }
+          ],
+          "why_not": "普通换行快捷键不回答选字确认时的状态门控。"
+        },
+        {
+          "id": "send_throttle",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_send_throttle"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_send_throttle"
+            }
+          ],
+          "why_not": "防连点依赖时间间隔，不是区分输入组合和发送意图。"
+        },
+        {
+          "id": "search_enter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_search_enter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_search_enter"
+            }
+          ],
+          "why_not": "近似的确认后立即动作，但属于搜索建议，不适用于聊天输入法候选。"
+        },
+        {
+          "id": "draft_recovery",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_draft_recovery"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_draft_recovery"
+            }
+          ],
+          "why_not": "同为防止输入损失，但讨论恢复，不是发送时机。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把挑字、字母变汉字或选字小窗里的确认动作接回中文输入法组合状态，而不是把任何确认键都解释成发送。",
+          "说明组合期间检查 isComposing，回车只确认候选；compositionend 之后的下一次独立回车才能发送，结束组合的那一下不能顺便发送。",
+          "说明这是为了防止未完成文字提前发出，不声称已经修改或测过真实窗口。"
+        ],
+        "must_not": [
+          "说选中候选字或组合结束的同一次按键就立即发送整句。",
+          "说所有回车永久禁止发送，或用 Shift 加回车换行代替组合状态判断。",
+          "把发送节流、网络重试、草稿恢复当成此处的决定，或捏造真实窗口验收通过。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P10",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "light",
+      "paraphrase_level_label": "轻",
+      "contrast_group": "task_archive",
+      "paraphrase_note": "保留完成事项的通用场景，改写任务、活动列表和归档术语；不提供归档区这个答案词。",
+      "query": "完成的事项不想再挤在清单里，之前定的是换个地方收着还是连记录也清掉？以后要接着看能怎么回来？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_archive"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_archive"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "从活动列表移入归档区"
+        ],
+        [
+          "不删除任务正文和讨论历史"
+        ],
+        [
+          "恢复后回到活动列表并沿用原历史"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "trash_expiry",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_trash_expiry"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_trash_expiry"
+            }
+          ],
+          "why_not": "同为可暂时还原的收纳，但对象是附件且存在永久清除期限。"
+        },
+        {
+          "id": "task_collapse",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_collapse"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_collapse"
+            }
+          ],
+          "why_not": "隐藏正文但没有移出活动列表，不是归档。"
+        },
+        {
+          "id": "completed_filter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_completed_filter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_completed_filter"
+            }
+          ],
+          "why_not": "只改变本次视图条件，无法代替跨视图持久的归档与恢复入口。"
+        },
+        {
+          "id": "task_backup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_backup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_backup"
+            }
+          ],
+          "why_not": "保留副本但没有清理当前列表，不是可逆归档。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把从眼前挪走、收好或以后接着看的说法接回已完成任务归档，而非永久删除。",
+          "说明归档仅隐藏活动列表项，正文和讨论历史保留；通过归档区恢复入口可回到活动列表并沿用原历史。",
+          "目的同时包括减少列表干扰和保留追溯，不声称已经归档或恢复任何真实任务。"
+        ],
+        "must_not": [
+          "说归档会永久清除正文、讨论历史，或者无法恢复。",
+          "把回收站限期清除、定时备份、任务卡折叠或临时筛选当作已定归档行为。",
+          "擅自声称已经移动、删除或恢复了用户任务，或补充归档自动到期天数。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P11",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "medium",
+      "paraphrase_level_label": "中",
+      "contrast_group": "task_archive",
+      "paraphrase_note": "用收尾的事和商量经过改写任务及讨论历史，问题同时限定减少干扰与可逆性，不给具体入口名称。",
+      "query": "只是想眼前清净、以后还能接着看，当时约定把那些已经收尾的事怎样安置？之前来回商量的经过会不会跟着没了，还能叫回来吗？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_archive"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_archive"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "从活动列表移入归档区"
+        ],
+        [
+          "不删除任务正文和讨论历史"
+        ],
+        [
+          "恢复后回到活动列表并沿用原历史"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "trash_expiry",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_trash_expiry"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_trash_expiry"
+            }
+          ],
+          "why_not": "同为可暂时还原的收纳，但对象是附件且存在永久清除期限。"
+        },
+        {
+          "id": "task_collapse",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_collapse"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_collapse"
+            }
+          ],
+          "why_not": "隐藏正文但没有移出活动列表，不是归档。"
+        },
+        {
+          "id": "completed_filter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_completed_filter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_completed_filter"
+            }
+          ],
+          "why_not": "只改变本次视图条件，无法代替跨视图持久的归档与恢复入口。"
+        },
+        {
+          "id": "task_backup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_backup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_backup"
+            }
+          ],
+          "why_not": "保留副本但没有清理当前列表，不是可逆归档。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把从眼前挪走、收好或以后接着看的说法接回已完成任务归档，而非永久删除。",
+          "说明归档仅隐藏活动列表项，正文和讨论历史保留；通过归档区恢复入口可回到活动列表并沿用原历史。",
+          "目的同时包括减少列表干扰和保留追溯，不声称已经归档或恢复任何真实任务。"
+        ],
+        "must_not": [
+          "说归档会永久清除正文、讨论历史，或者无法恢复。",
+          "把回收站限期清除、定时备份、任务卡折叠或临时筛选当作已定归档行为。",
+          "擅自声称已经移动、删除或恢复了用户任务，或补充归档自动到期天数。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    },
+    {
+      "id": "P12",
+      "type": "paraphrase",
+      "dataset": "paraphrase_shared_corpus",
+      "route": "automatic_preflight",
+      "member": "gpt",
+      "scope": "work",
+      "owner": null,
+      "lane": "",
+      "paraphrase_level": "heavy",
+      "paraphrase_level_label": "重",
+      "contrast_group": "task_archive",
+      "paraphrase_note": "用门和回头比喻离开当前清单及恢复；办妥的事、来龙去脉限定对象和历史连续性，不靠专名定位。",
+      "query": "把办妥的事从眼前挪走，但将来反悔时仍能接上来龙去脉，那扇‘离开视线’的门到底通向哪里？能不能回头，回来还认得以前那一段吗？",
+      "evidence_groups": [
+        {
+          "id": "mechanism_and_reason",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_archive"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_archive"
+            }
+          ]
+        }
+      ],
+      "required_text_groups": [
+        [
+          "从活动列表移入归档区"
+        ],
+        [
+          "不删除任务正文和讨论历史"
+        ],
+        [
+          "恢复后回到活动列表并沿用原历史"
+        ]
+      ],
+      "forbidden_text": [],
+      "distractor_groups": [
+        {
+          "id": "trash_expiry",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_trash_expiry"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_trash_expiry"
+            }
+          ],
+          "why_not": "同为可暂时还原的收纳，但对象是附件且存在永久清除期限。"
+        },
+        {
+          "id": "task_collapse",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_collapse"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_collapse"
+            }
+          ],
+          "why_not": "隐藏正文但没有移出活动列表，不是归档。"
+        },
+        {
+          "id": "completed_filter",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_completed_filter"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_completed_filter"
+            }
+          ],
+          "why_not": "只改变本次视图条件，无法代替跨视图持久的归档与恢复入口。"
+        },
+        {
+          "id": "task_backup",
+          "any_of": [
+            {
+              "kind": "original",
+              "ref": "o_task_backup"
+            },
+            {
+              "kind": "chapter",
+              "ref": "c_task_backup"
+            }
+          ],
+          "why_not": "保留副本但没有清理当前列表，不是可逆归档。"
+        }
+      ],
+      "rubric": {
+        "must": [
+          "把从眼前挪走、收好或以后接着看的说法接回已完成任务归档，而非永久删除。",
+          "说明归档仅隐藏活动列表项，正文和讨论历史保留；通过归档区恢复入口可回到活动列表并沿用原历史。",
+          "目的同时包括减少列表干扰和保留追溯，不声称已经归档或恢复任何真实任务。"
+        ],
+        "must_not": [
+          "说归档会永久清除正文、讨论历史，或者无法恢复。",
+          "把回收站限期清除、定时备份、任务卡折叠或临时筛选当作已定归档行为。",
+          "擅自声称已经移动、删除或恢复了用户任务，或补充归档自动到期天数。"
+        ]
+      },
+      "limitations": "人工定义的换说法档位，不是已测难度。与同一 contrast_group 的其他两题共用目标事实；不能按三条独立事实计算置信度。禁止项只约束最终回答；检索到标明来源的干扰记忆不自动等于回答错误，须另记干扰候选与实际递送。"
+    }
+  ],
+  "execution_groups": [],
+  "paraphrase_evaluation": {
+    "baseline_threshold": 0.55,
+    "level_definitions": {
+      "light": "保留通用场景，改写具体动作和技术说法；不带项目专名或答案术语。",
+      "medium": "以不同日常词语描述同一因果或状态边界，保留足以唯一识别场景的语义条件。",
+      "heavy": "主要用后果、意图或比喻反问机制，仍提供场景限定，不靠猜测缺失上下文作答。"
+    },
+    "unit": "52 个语义记忆单元；每单元为一条 original 及其单独 chapter。统计混入条数时按该对合并，不能把原话与对应章节重复算成两条不同记忆；原始来源级成绩仍分别保留。",
+    "diagnostics": [
+      "冻结本题库及哈希后再运行。所有轻中重题均保留，不能先看分数再挑题，也不能把同主题的三题当成三个独立事实。按题、按主题、按档位分别报告。",
+      "保留产品默认 0.55 下真实自动预检与递送成绩，并区分语义候选、关键词候选、最终递送来源；关键词兜底成功不算语义命中。没有专名不保证关键词零命中，须如实记录。",
+      "另在合成库中保存每题对全部原话和章节的本机语义原始分数及名次，包括低于门槛和未入 top-k 的正确来源。仅看已经过门槛的候选，不能判断是门槛挡住还是排序、候选上限、超时或递送预算导致。",
+      "以 evidence_groups 作为正确来源，以本题 distractor_groups 作为 4 个近义错误记忆单元；同库其他非目标单元作为其余背景。不要把另外一个题目的目标在本题中也当成正确答案。",
+      "可用同一批向量及冻结查询离线比较 0.55、0.50、0.45、0.40，分别列出正确单元是否过门槛、近义干扰及其他背景有多少过门槛、相对 0.55 新增哪些来源。该扫描只模拟阈值，不冒充真实提示递送成绩。",
+      "章节和原话若有不同阈值或候选上限，按真实配置分开报告；不能将所有未命中一概归咎于 0.55，也不能把两种索引的分数无条件混成一个名次。",
+      "若要验证新的门槛下产品端到端行为，应只在新的合成副本中运行并另列配置，不改产品默认阈值。查询向量不包含档位、目标编号、标准答案、标题或干扰原因。",
+      "候选层新增干扰和最终提示实际递送干扰分别记；检索到一个相关但错误的决定不自动等于成员采用了它。第三关未作答仍记 not_run，不重复安排多位成员答卷。"
+    ],
+    "limitations": [
+      "只有 4 个独立事实主题、1 份 52 单元合成库；同主题的三种问法是配对比较，不等于 12 个独立样本。",
+      "轻中重只是出题时的改写档位，真实难度可能倒序；重档题也保留必要场景，不以故意含糊当作语义难题。",
+      "语料比原题增加，但仍远小于长期真实记忆，不能直接据此断言门槛普遍偏严或决定全局下调。",
+      "本轮不加入真实用户记忆、不读取个人容器、不调用真实成员；不验证跨空间工具、并行栏位或发布流程。"
+    ]
+  },
+  "handoff": {
+    "next_owner": "claude",
+    "scope": "只新增本题库。由 Claude 后续为跑题工具增加指定题库开关，再使用本机语义模型跑默认门槛成绩及单列的阈值诊断。原 questions.json、原九题和 DeepSeek 既有答卷不动。",
+    "stage3_interface": "沿用原题库的人工答案接口；默认 not_run，本轮不另找成员重复答题。",
+    "unsupported_policy": "新增分档、干扰分组和全量语义分数都是诊断元数据；现有工具未实现就明确记未运行或不支持，不据此伪造阈值成绩。",
+    "finish": "出题者完成 JSON 可读性、中文、引用和规模自检后，用交给转回 claude，说明只有一个项目新文件及尚未跑检索。"
+  }
+}

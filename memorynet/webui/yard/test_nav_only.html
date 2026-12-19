@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>独立寻路检查</title><pre id="result">运行中</pre>
+<script type="module">
+import * as THREE from './three/three.module.js';
+import { makeRoamNav } from './yard_nav.js';
+const started = performance.now();
+try {
+  let count = 0, batches = 0;
+  const check = (ok, name) => { count++; if (!ok) throw Error(name); };
+  const W = { metersPerUnit: 1, fence: { x0: 0, right: 2, back: 0, front: 2 }, house: { z0: 0 } };
+  const built = { standAt(x, z) { return { ok: !(x > .8 && x < 1.2 && z > .4 && z < 1.6), y: 0, on: 'grass' }; } };
+  const bakeSteps = async steps => { batches++; for (const _ of steps) {} };
+  const nav = await makeRoamNav(W, built, [], { bakeSteps });
+  check(batches === 1 && nav.check().ok, 'build and validate graph');
+  const from = new THREE.Vector3(.2, 0, 1), to = new THREE.Vector3(1.8, 0, 1);
+  const path = nav.route(from, to);
+  check(path.length > 1 && path.every((v, i) => nav.clear(i ? path[i - 1] : from, v)), 'route around obstacle');
+  const furniture = [{ min: { x: .3, y: .1 }, max: { x: .5, y: .3 } }];
+  const furnished = await makeRoamNav(W, built, furniture, { bakeSteps });
+  const blocked = p => p.x > .3 - nav.radius && p.x < .5 + nav.radius && p.z > .1 - nav.radius && p.z < .3 + nav.radius;
+  check(nav.nodes.some(n => blocked(n.pos)) && furnished.nodes.length > 0 && furnished.nodes.every(n => !blocked(n.pos)), 'furniture excludes occupied cells including walking clearance');
+  const seed = nav.snapshot();
+  const restored = await makeRoamNav(W, built, [], { seed, bakeSteps: () => { throw Error('seed should not build'); } });
+  check(JSON.stringify(restored.snapshot()) === JSON.stringify(seed), 'restore seed');
+  restored.rebuild();
+  check(restored.check().ok && restored.nodes.length === nav.nodes.length, 'rebuild graph');
+  document.querySelector('#result').textContent = JSON.stringify({ ok: true, count, ms: performance.now() - started });
+} catch (e) { document.querySelector('#result').textContent = JSON.stringify({ ok: false, error: String(e), ms: performance.now() - started }); }
+</script>

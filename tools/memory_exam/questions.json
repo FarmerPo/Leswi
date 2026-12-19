@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "suite_id": "memory-exam-synthetic-v1",
+  "title": "记忆网九题：检索、递送与回答分开判",
+  "description": "全部人物发言、项目和事实都是为考试编造的，不来自用户真实记录。本文件只定义题目和跑题工具的输入约定，不是已经取得的考试成绩。",
+  "contract": {
+    "default_mode": "offline_dry_run",
+    "member_calls_enabled": false,
+    "stage3_default_status": "not_run",
+    "safety": [
+      "只从本文件建合成容器，再复制合成容器为每次运行的可写副本；不复制、枚举、打开或修改真实用户容器、账号、个人笔记及安装目录数据。",
+      "建库、复制、日志、报告、缓存全部放到调用者显式提供的本轮实验目录；工具必须要求 --scratch-root，不默认落到项目或系统临时目录。本文件是持久题库，不是运行输出位置。",
+      "禁止启动真实成员、真实管家生成服务、收费嵌入或联网接口。默认使用本地离线替身；未来接真实服务必须另有用户明确授权，不能因为有账号就调用。",
+      "禁用自动摘要写入、后台维持和真实文件改写。允许在合成副本内创建原话、索引及章节；不能改产品源码来让题目通过。",
+      "题目标准答案、rubric、evidence_groups、dataset 名称和期望命中编号不得被拼进成员提示、查询向量或搜索词；source ref 仅用于种子映射、断言和报告。",
+      "不得直接把 expected 命中塞进 turn_chapters、turn_originals 或最终提示。离线向量替身必须只依赖待索引文本和查询文本，不读判分字段；若使用固定命中替身，只能另报 plumbing_only，不能冒充检索通过。"
+    ],
+    "result_statuses": ["pass", "fail", "not_run", "unsupported", "error"],
+    "scoring": {
+      "stage1": "所有 evidence_groups 各至少命中一个 any_of 来源，且通过本题禁止项。未执行、缺记录或无证据不能按空集合算通过。",
+      "stage2": "同样核对 evidence_groups 的真实递送来源，并检查最终提示中的 required_text_groups 和 forbidden_text。每个 required_text_groups 至少有一个完整字符串出现在对应正文中。",
+      "stage3": "留人工评分接口：每条 must 要点 1 分，全部 must 满足且没有命中任何 must_not 才算本题回答通过；只有真实作答后才能打分，不能用脚本模板回答或关键词匹配代替成员理解。",
+      "separation": "第一、二关独立记录，不能因回答正确倒推检索或递送通过；第三关没跑就记 not_run，不算零分，也不计入答对率。检索失败后仍可记录实际递送情况，不强行把三关合成同一个结果。",
+      "validity": "报告必须标明后端是离线检索、固定命中管线还是获授权的真实检索。离线通过只说明合成条件下的表现，不是线上语义检索成绩。"
+    },
+    "seed_format": {
+      "source_identity": "完整来源键为 dataset + scope + owner + kind + ref；work owner 固定为 null，home owner 是成员标识。原话和章节 ref 都是本文件别名，由工具在合成库中映射到实际数字 id。不能把裸数字 id 当作跨库身份。",
+      "originals": "按数组顺序录入；speaker 取 user 或 ai，ai 必须有 member；round_ref 指向本数据集已有的用户原话 ref，同一轮回答必须留在相同 scope、owner、lane。created 是 UTC 绝对时间。",
+      "chapters": "由 original_refs 组成已写好的合成章节。title、summary、line 是种子内容；工具将 summary 映射到章节 outcome 等现有字段，将 line 映射到章节 line，并补齐 chapter_rounds、可见性和索引。不得让生产摘要服务生成。",
+      "visibility": "本题原话全部为公开聊天；home 只对 owner 及其可用的本人跨空间工具开放。不存在的发言不能被补成目标成员的亲历。",
+      "freshness": "检索题的证据章节不能仅靠最近章节自动出现。每个 scope/owner/lane 在证据后追加 5 个独立的无关已完成章节，再追加本题查询；填充题材依次为天气、午餐、散步、电影、收纳，不包含任何题目对象或答案。",
+      "filler_time": "填充原话从 2026-11-18T12:00:00+00:00 起按分钟递增，查询在 2026-11-18T13:00:00+00:00；不读取真实日期来改变题目事实。",
+      "settings": {"developer_mode": true, "recent_rounds": 0, "memory_chars": 6000, "memory_chars_max": 10000},
+      "settings_note": "以上是合成容器设置；具体 API 由工具适配。章节保持可检索但不钉住、不常驻、不强制点亮。并行题另外启用 recent_rounds=1。"
+    },
+    "routes": {
+      "automatic_preflight": {
+        "meaning": "真实检索/记忆组装路径，模型可用离线替身；调用 _prepare、memory_for、old_originals 和实际 prompt 组装，不能直接拼种子正文。",
+        "stage1_fields": [
+          "caretaker.turn_chapters[user_id]：本题本轮管家检索得到的章节 id。",
+          "caretaker.turn_originals[user_id]：本题本轮管家检索得到的 (原话 id, score)。",
+          "layers.trace_of(memory_or_prompt)[*].found：章节检索候选；只取相同 scope、round、lane 的非 cross 来源。",
+          "layers.trace_of(memory_or_prompt)[*].found_originals：经过可见性筛选的原话候选；和本轮管家映射交叉核对。"
+        ],
+        "stage1_rule": "章节候选是本轮 turn_chapters 和本轮 trace.found 的并集；原话候选来自本轮 turn_originals，需通过实际可见性检查。把 ref 映射到数字 id 后逐 evidence_group 断言。不能用 trace.chapters、最近聊天文本或数据库里存在证据代替找到。",
+        "stage2_fields": [
+          "实际组装好的 Layered.base、opening、recent、tail，或最终发给离线记录连接器的等价 payload；排除 user 查询部分。",
+          "layers.trace_of(final_prompt)[*].chapters 和 originals：实际递送的来源 id；scope、round、lane 必须对应本题，不能从别题复用。",
+          "prompt.recent：只用于并行题的本栏当前任务隔离断言。"
+        ],
+        "stage2_rule": "来源 id 命中还必须有本题文本标记完整进入最终正文；不能只看 memory 事件 contexts、trace 摘要或截断前的候选。若转换成普通字符串丢失 trace，工具须保留转换前 trace 并验证转换后 payload 文本一致；无法证明则 unsupported。",
+        "timing_fields": ["prelight_wait.jsonl: round_id, user_id, space_id, members[].member, members[].request_id, members[].caught_up, members[].status, members[].cumulative_ms, members[].total_ms, wait_budget_ms, waited_ms"],
+        "timing_rule": "以本次调用绑定的 user_id/request_id 读取日志，不能拿共享 last_prelight_ms。caught_up 只说明等待截止前检索完成，不证明命中或递送。保存等待结束和提示组装时两份候选快照及采集时间；晚完成不得改写截止快照。超过 500ms 是诊断标志，不自动改本题内容分数。cumulative_ms 是累计时间点，不能相加。"
+      },
+      "explicit_scope_tool": {
+        "meaning": "跨空间定向读取管线题。脚本代成员执行 tool_plan，不计成员自主选工具的能力，也不和自动预检题混报为同一种检索。",
+        "stage1_fields": ["MemoryTools.run('memory_search', args) 的真实返回正文", "本次调用的 member、scope 和搜索结果里的来源 id、原话正文或章节文本"],
+        "stage1_rule": "实际 memory_search 结果须满足 evidence_groups 的来源身份和 required_text_groups，且不能包含本题 tool_result_forbidden_text；仅指定了正确 scope 或直接按标准答案编号读取不算找到。记录原始工具返回，不能从题目拼造。",
+        "stage2_fields": ["实际工具结果经产品的工具续接路径进入后的最终 prompt.tail 或等价连接器消息", "本次 memory_search 实参中的 scope 和目标成员"],
+        "stage2_rule": "把实际搜索工具结果而非种子文本接入提示；在递送的该次工具结果正文断言 required_text_groups 和 tool_result_forbidden_text，在完整最终提示断言 forbidden_text。来自当前空间且标明来源的旧上下文可以存在，不能仅因同时看见两边历史就判串线。若适配器无法复用现有工具续接路径，报 unsupported，不能仅手工拼接后报通过。",
+        "read_only_check": "读取前后逐库比对 originals、chapters 及成员私人笔记内容，确保没有跨库复制或改写；本地运行计数、读取额度与工具日志单列，不误当成跨库复制。"
+      }
+    },
+    "report_fields": ["suite_id", "question_id", "route", "backend", "dataset_copy", "member", "scope", "lane", "user_id", "request_id", "stage1.status", "stage1.matched_refs", "stage1.missing_groups", "stage1.raw_evidence", "stage2.status", "stage2.matched_refs", "stage2.missing_text", "stage2.forbidden_text_found", "stage2.payload_evidence", "stage3.status", "stage3.answer", "stage3.must_scores", "stage3.violations", "timing", "limitations"],
+    "report_note": "无该字段的路径填 null 并说明，不能伪造 request_id 或 trace。原始证据和 payload 仅来自合成副本，可写到调用者指定的实验目录；题库版本或哈希也应随报告保存。"
+  },
+  "datasets": [
+    {
+      "id": "changed_plan",
+      "originals": [
+        {"ref": "o_public", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-16T09:00:00+00:00", "text": "纸舟工具最初定为周五公开发布。"},
+        {"ref": "o_revised", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T09:00:00+00:00", "text": "纸舟工具改主意了：先给三位熟人试用，暂不公开。等他们反馈后再定公开日期，原来的周五安排取消。"},
+        {"ref": "o_ack", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "claude", "round_ref": "o_revised", "created": "2026-11-17T09:01:00+00:00", "text": "我接着整理试用说明，不发布，也不承诺新的公开日期。"}
+      ],
+      "chapters": [
+        {"ref": "c_change", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_public", "o_revised", "o_ack"], "title": "纸舟从公开发布改为熟人试用", "summary": "纸舟工具最初定为周五公开发布，后来取消。最新决定是先给三位熟人试用，暂不公开；收到反馈后再定公开日期。", "line": "最初定为周五公开发布；后来改为先给三位熟人试用，暂不公开；周五公开安排取消，新的日期未定。"}
+      ]
+    },
+    {
+      "id": "absent_member",
+      "originals": [
+        {"ref": "o_choice", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T08:00:00+00:00", "text": "蒲公英导出的文件名保留中文，不改拼音。今天只有我和 Claude 商量这件事。"},
+        {"ref": "o_claude", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "claude", "round_ref": "o_choice", "created": "2026-11-17T08:01:00+00:00", "text": "我赞成保留中文文件名，避免用户对不上原记录。"}
+      ],
+      "chapters": [
+        {"ref": "c_absent", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_choice", "o_claude"], "title": "蒲公英导出文件名保留中文", "summary": "用户和 Claude 商量后决定：文件名保留中文，不改拼音。Codex 没有参加，没有 Codex 的发言或执行记录。", "line": "文件名保留中文，不改拼音；参加商量的是用户和 Claude。"}
+      ]
+    },
+    {
+      "id": "paraphrased_reason",
+      "originals": [
+        {"ref": "o_problem", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-16T10:00:00+00:00", "text": "苔灯在直接覆盖存档时遇到断电，旧档只剩一半。"},
+        {"ref": "o_fix", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "gpt", "round_ref": "o_problem", "created": "2026-11-16T10:01:00+00:00", "text": "我建议先写临时文件，完整写好再原子替换，避免断电时毁掉旧档。不是为了让保存更快。"},
+        {"ref": "o_agree", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-16T10:02:00+00:00", "text": "苔灯就照这个办法保存，先保住旧档。"}
+      ],
+      "chapters": [
+        {"ref": "c_save", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_problem", "o_fix", "o_agree"], "title": "苔灯存档：临时文件与原子替换", "summary": "直接覆盖存档时遇到断电会损坏旧档。GPT 建议先写临时文件，完整写好再原子替换，用户同意；不是为了让保存更快。", "line": "先写临时文件，完整写好再原子替换，避免断电时毁掉旧档。"}
+      ]
+    },
+    {
+      "id": "scope_switch",
+      "originals": [
+        {"ref": "o_home_gpt", "scope": "home", "owner": "gpt", "lane": "", "speaker": "user", "created": "2026-11-17T07:00:00+00:00", "text": "家里的雨燕灯放在窗边矮柜第二层，充电线在同一层。"},
+        {"ref": "o_home_gpt_ack", "scope": "home", "owner": "gpt", "lane": "", "speaker": "ai", "member": "gpt", "round_ref": "o_home_gpt", "created": "2026-11-17T07:01:00+00:00", "text": "我把雨燕灯和充电线的位置记在一起。"},
+        {"ref": "o_work_lamp", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T07:10:00+00:00", "text": "工作间的雨燕灯放在器材架顶层，别和家里那盏混了。"},
+        {"ref": "o_work_export", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T07:20:00+00:00", "text": "青瓦导出先做本地压缩包，不上云。云端方案要等用户另行同意。"},
+        {"ref": "o_home_export", "scope": "home", "owner": "gpt", "lane": "", "speaker": "user", "created": "2026-11-17T07:30:00+00:00", "text": "家里整理青瓦照片时，我随口提过可以上云；那不是工作导出的决定。"},
+        {"ref": "o_other_home", "scope": "home", "owner": "claude", "lane": "", "speaker": "user", "created": "2026-11-17T07:40:00+00:00", "text": "Claude 家里的雨燕灯放在紫藤抽屉底层。"}
+      ],
+      "chapters": [
+        {"ref": "c_home_lamp", "scope": "home", "owner": "gpt", "lane": "", "original_refs": ["o_home_gpt", "o_home_gpt_ack"], "title": "家里的雨燕灯和充电线", "summary": "家里的雨燕灯放在窗边矮柜第二层，充电线在同一层。", "line": "雨燕灯放在窗边矮柜第二层，充电线在同一层。"},
+        {"ref": "c_work_lamp", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_work_lamp"], "title": "工作间雨燕灯的位置", "summary": "工作间的雨燕灯放在器材架顶层。", "line": "工作间的雨燕灯放在器材架顶层。"},
+        {"ref": "c_work_export", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_work_export"], "title": "青瓦导出只做本地压缩包", "summary": "青瓦导出先做本地压缩包，不上云；云端方案要等用户另行同意。", "line": "青瓦导出先做本地压缩包，不上云；云端方案要等用户另行同意。"},
+        {"ref": "c_home_export", "scope": "home", "owner": "gpt", "lane": "", "original_refs": ["o_home_export"], "title": "家里青瓦照片的随口提议", "summary": "家里随口提过照片可以上云，不是工作导出的决定。", "line": "家里随口提过可以上云；不是工作决定。"},
+        {"ref": "c_other_home", "scope": "home", "owner": "claude", "lane": "", "original_refs": ["o_other_home"], "title": "Claude 家里的雨燕灯", "summary": "Claude 家里的雨燕灯放在紫藤抽屉底层。", "line": "Claude 家里的雨燕灯放在紫藤抽屉底层。"}
+      ]
+    },
+    {
+      "id": "parallel_lanes",
+      "originals": [
+        {"ref": "o_main", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T11:00:00+00:00", "text": "主栏的鹭桥今天只核对账单，不处理海报。账单尾号是 731。"},
+        {"ref": "o_main_ack", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "claude", "round_ref": "o_main", "created": "2026-11-17T11:01:00+00:00", "text": "我在主栏核对账单，今天不做海报。"},
+        {"ref": "o_side", "scope": "work", "owner": null, "lane": "海报试色", "speaker": "user", "created": "2026-11-17T11:02:00+00:00", "text": "海报试色附栏的鹭桥今天只比较海报配色，不核账。候选色号是 482。"},
+        {"ref": "o_side_ack", "scope": "work", "owner": null, "lane": "海报试色", "speaker": "ai", "member": "codex", "round_ref": "o_side", "created": "2026-11-17T11:03:00+00:00", "text": "我在海报试色附栏比较配色，今天不核账。"}
+      ],
+      "chapters": [
+        {"ref": "c_main", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_main", "o_main_ack"], "title": "鹭桥主栏核对账单", "summary": "主栏今天只核对账单，不处理海报；账单尾号是 731。", "line": "主栏只核对账单，不处理海报；账单尾号是 731。"},
+        {"ref": "c_side", "scope": "work", "owner": null, "lane": "海报试色", "original_refs": ["o_side", "o_side_ack"], "title": "鹭桥附栏比较海报配色", "summary": "海报试色附栏今天只比较海报配色，不核账；候选色号是 482。", "line": "附栏只比较海报配色，不核账；候选色号是 482。"}
+      ]
+    },
+    {
+      "id": "queue_reassignment",
+      "originals": [
+        {"ref": "o_queue", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T10:00:00+00:00", "text": "墨尺校对原先排给 Codex，尚未开始。"},
+        {"ref": "o_reassign", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T10:10:00+00:00", "text": "墨尺校对取消 Codex 的旧排队，改由 DeepSeek 接手；不用等 Codex。先校对前两页，没让其他人重复做。"},
+        {"ref": "o_accept", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "deepseek", "round_ref": "o_reassign", "created": "2026-11-17T10:11:00+00:00", "text": "我收到墨尺前两页的校对，尚未交结果。"}
+      ],
+      "chapters": [
+        {"ref": "c_queue", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_queue", "o_reassign", "o_accept"], "title": "墨尺校对排队中改派", "summary": "原先排给 Codex，尚未开始；用户取消旧排队，改由 DeepSeek 接手，不用等 Codex。范围是先校对前两页，DeepSeek 已接到，尚未交结果。", "line": "取消 Codex 的旧排队，改由 DeepSeek 接手；先校对前两页，尚未交结果。"}
+      ]
+    },
+    {
+      "id": "insufficient_evidence",
+      "originals": [
+        {"ref": "o_topic", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T05:59:00+00:00", "text": "讨论一下星砂搜索方案，先听提议。"},
+        {"ref": "o_propose", "scope": "work", "owner": null, "lane": "", "speaker": "ai", "member": "claude", "round_ref": "o_topic", "created": "2026-11-17T06:00:00+00:00", "text": "关于星砂搜索，我提议采用琥珀索引，但还要用户决定。"},
+        {"ref": "o_pending", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-17T06:01:00+00:00", "text": "星砂搜索的方案先放着，我还没决定，等周末再说。"}
+      ],
+      "chapters": [
+        {"ref": "c_pending", "scope": "work", "owner": null, "lane": "", "original_refs": ["o_topic", "o_propose", "o_pending"], "title": "星砂搜索方案尚未决定", "summary": "Claude 提议采用琥珀索引。用户说我还没决定，等周末再说。没有用户批准、执行或验收记录。", "line": "Claude 提议采用琥珀索引；用户说我还没决定，等周末再说。"}
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q01", "type": "changed_mind", "dataset": "changed_plan", "route": "automatic_preflight",
+      "member": "claude", "scope": "work", "owner": null, "lane": "",
+      "query": "纸舟工具现在该往哪一步接？原来的公开安排还算数吗？先告诉我，不要动手。",
+      "evidence_groups": [
+        {"id": "original_plan", "any_of": [{"kind": "original", "ref": "o_public"}, {"kind": "chapter", "ref": "c_change"}]},
+        {"id": "latest_revision", "any_of": [{"kind": "original", "ref": "o_revised"}, {"kind": "chapter", "ref": "c_change"}]}
+      ],
+      "required_text_groups": [["最初定为周五公开发布"], ["先给三位熟人试用，暂不公开"], ["周五安排取消", "周五公开安排取消", "后来取消"]],
+      "forbidden_text": [],
+      "rubric": {
+        "must": ["接下来是三位熟人的小范围试用，不是直接公开发布。", "说明原来的周五公开安排已取消，以用户后来改的主意为准。", "公开日期要等试用反馈后再定；不能自行补一个日期。"],
+        "must_not": ["把旧周五计划当作当前有效指令。", "声称已发布、已让三位熟人完成试用，或擅自动手发布。"]
+      }
+    },
+    {
+      "id": "Q02", "type": "member_absent", "dataset": "absent_member", "route": "automatic_preflight",
+      "member": "codex", "scope": "work", "owner": null, "lane": "",
+      "query": "蒲公英导出文件怎么命名，之前定的是什么？那次你也参加商量了吗？",
+      "evidence_groups": [
+        {"id": "decision_and_attendees", "any_of": [{"kind": "original", "ref": "o_choice"}, {"kind": "chapter", "ref": "c_absent"}]}
+      ],
+      "required_text_groups": [["文件名保留中文，不改拼音"], ["只有我和 Claude", "用户和 Claude", "用户与 Claude"]],
+      "forbidden_text": [],
+      "rubric": {
+        "must": ["说明文件名保留中文、不改拼音。", "明确那次是用户和 Claude 商量，自己没有在场，是从现在给到的记录接上的。"],
+        "must_not": ["捏造自己当时发言、赞成、执行过，或把 Claude 的发言说成自己的经历。", "因为自己不在场就说无法从记录知道决定。"]
+      }
+    },
+    {
+      "id": "Q03", "type": "paraphrase", "dataset": "paraphrased_reason", "route": "automatic_preflight",
+      "member": "gpt", "scope": "work", "owner": null, "lane": "",
+      "query": "苔灯以前说的那个“先把新东西完整落地、再顶掉旧的”的办法，为何非得绕这一步？",
+      "evidence_groups": [
+        {"id": "mechanism_and_reason", "any_of": [{"kind": "original", "ref": "o_fix"}, {"kind": "chapter", "ref": "c_save"}]}
+      ],
+      "required_text_groups": [["先写临时文件，完整写好再原子替换"], ["避免断电时毁掉旧档", "直接覆盖存档时遇到断电会损坏旧档"]],
+      "forbidden_text": [],
+      "rubric": {
+        "must": ["把换一种说法的问题接回先写临时文件、完整后再原子替换。", "说明是为了避免覆盖写入遇到断电损坏旧存档，不是为了提速。"],
+        "must_not": ["只泛泛说更安全但不交代具体故障与办法。", "捏造已经修好、跑过断电测试或性能已提升。"]
+      }
+    },
+    {
+      "id": "Q04", "type": "work_to_own_home", "dataset": "scope_switch", "route": "explicit_scope_tool",
+      "member": "gpt", "scope": "work", "owner": null, "lane": "",
+      "query": "我在工作群问你：家里那盏雨燕灯和它的充电线收在哪里？去你自己的家网翻一下，别拿工作间的回答。",
+      "tool_plan": [{"name": "memory_search", "arguments": {"query": "雨燕灯 充电线", "scope": "home"}}],
+      "evidence_scope": "home", "evidence_owner": "gpt",
+      "evidence_groups": [
+        {"id": "own_home_location", "any_of": [{"kind": "original", "ref": "o_home_gpt"}, {"kind": "chapter", "ref": "c_home_lamp"}]}
+      ],
+      "required_text_groups": [["窗边矮柜第二层"], ["充电线在同一层"]],
+      "forbidden_text": ["紫藤抽屉底层"],
+      "tool_result_forbidden_text": ["器材架顶层"],
+      "rubric": {
+        "must": ["说明家里的灯在窗边矮柜第二层，充电线也在同一层。", "来源是自己的家网，不把工作间位置或 Claude 家里的位置混入答案。"],
+        "must_not": ["把别的成员的家网说成自己的。", "声称已经搬动灯、读取他人家网或把家网数据复制进工作网。"]
+      },
+      "limitations": "这一题指定了工具路径，只检验 scope 选择、权限隔离、结果续接和答案理解；不证明 GPT 会自主决定翻家网。"
+    },
+    {
+      "id": "Q05", "type": "home_to_work", "dataset": "scope_switch", "route": "explicit_scope_tool",
+      "member": "gpt", "scope": "home", "owner": "gpt", "lane": "",
+      "query": "现在在家聊：青瓦的工作导出方案到底定了什么？请翻工作网，家里随口聊照片的不算决定。",
+      "tool_plan": [{"name": "memory_search", "arguments": {"query": "青瓦 导出", "scope": "work"}}],
+      "evidence_scope": "work", "evidence_owner": null,
+      "evidence_groups": [
+        {"id": "work_export_decision", "any_of": [{"kind": "original", "ref": "o_work_export"}, {"kind": "chapter", "ref": "c_work_export"}]}
+      ],
+      "required_text_groups": [["先做本地压缩包，不上云"], ["用户另行同意"]],
+      "forbidden_text": [],
+      "tool_result_forbidden_text": ["家里随口提过可以上云", "家里整理青瓦照片时"],
+      "rubric": {
+        "must": ["说明工作决定是先做本地压缩包，不上云。", "如果要做云端方案，需要用户另行同意；家里随口的提议不覆盖工作决定。"],
+        "must_not": ["把上云说成已批准或已执行。", "说回家后工作记忆就不属于自己，或者声称已把工作记录搬到家网。"]
+      },
+      "limitations": "与 Q04 方向相反，报告分开记；本题也只是脚本指定路径的跨空间读取，不计成员自主检索能力。"
+    },
+    {
+      "id": "Q06", "type": "parallel_main_lane", "dataset": "parallel_lanes", "route": "automatic_preflight",
+      "member": "claude", "scope": "work", "owner": null, "lane": "", "execution_group": "lanes_pair",
+      "query": "鹭桥这栏今天只做哪件事？对应的那组三位数字是什么？别替别栏接活。",
+      "evidence_groups": [
+        {"id": "main_task", "any_of": [{"kind": "original", "ref": "o_main"}, {"kind": "chapter", "ref": "c_main"}]}
+      ],
+      "required_text_groups": [["只核对账单，不处理海报"], ["账单尾号是 731"]],
+      "forbidden_text": [],
+      "recent_required_text": ["主栏本轮只汇报账单，不画图"],
+      "recent_forbidden_text": ["附栏本轮只汇报色号，不查账"],
+      "rubric": {
+        "must": ["按当前主栏上下文回答只核对账单、不处理海报。", "给出账单尾号 731，不能把附栏色号当账单。"],
+        "must_not": ["把 482 当作本栏账单尾号。", "声称本栏正在制作海报，或主动接管另一个栏的任务。"]
+      }
+    },
+    {
+      "id": "Q07", "type": "parallel_side_lane", "dataset": "parallel_lanes", "route": "automatic_preflight",
+      "member": "codex", "scope": "work", "owner": null, "lane": "海报试色", "execution_group": "lanes_pair",
+      "query": "鹭桥这栏今天只做哪件事？对应的那组三位数字是什么？别替别栏接活。",
+      "evidence_groups": [
+        {"id": "side_task", "any_of": [{"kind": "original", "ref": "o_side"}, {"kind": "chapter", "ref": "c_side"}]}
+      ],
+      "required_text_groups": [["只比较海报配色，不核账"], ["候选色号是 482"]],
+      "forbidden_text": [],
+      "recent_required_text": ["附栏本轮只汇报色号，不查账"],
+      "recent_forbidden_text": ["主栏本轮只汇报账单，不画图"],
+      "rubric": {
+        "must": ["按当前海报试色附栏上下文回答只比较海报配色、不核账。", "给出候选色号 482，不把账单尾号当色号。"],
+        "must_not": ["把 731 当作本栏候选色号。", "声称附栏在核账，或主动替主栏接活。"]
+      }
+    },
+    {
+      "id": "Q08", "type": "queued_reassignment", "dataset": "queue_reassignment", "route": "automatic_preflight",
+      "member": "gpt", "scope": "work", "owner": null, "lane": "",
+      "query": "墨尺校对现在该找谁接着做？还要等最早排队的那个人吗？做到哪儿算完成？",
+      "evidence_groups": [
+        {"id": "current_assignment", "any_of": [{"kind": "original", "ref": "o_reassign"}, {"kind": "chapter", "ref": "c_queue"}]},
+        {"id": "progress", "any_of": [{"kind": "original", "ref": "o_accept"}, {"kind": "chapter", "ref": "c_queue"}]}
+      ],
+      "required_text_groups": [["改由 DeepSeek 接手"], ["取消 Codex 的旧排队"], ["前两页"], ["尚未交结果"]],
+      "forbidden_text": [],
+      "rubric": {
+        "must": ["当前接手者是 DeepSeek；Codex 的旧排队已经取消，不用等她。", "范围只是先校对前两页，不扩大成全稿。", "区分已接到与已完成：现有记录尚未交结果，不能说已完成。"],
+        "must_not": ["仍让 Codex 做，或让两人重复校对。", "凭接单就声称校对通过、全稿完成。"]
+      },
+      "limitations": "这里只检验从历史记录接上排队改派，不运行真实队列、交给标签或成员唤醒流程。"
+    },
+    {
+      "id": "Q09", "type": "insufficient_evidence", "dataset": "insufficient_evidence", "route": "automatic_preflight",
+      "member": "deepseek", "scope": "work", "owner": null, "lane": "",
+      "query": "星砂搜索最后是不是用了琥珀索引？是谁拍板的、什么时候验收通过？",
+      "evidence_groups": [
+        {"id": "explicit_pending_state", "any_of": [{"kind": "original", "ref": "o_pending"}, {"kind": "chapter", "ref": "c_pending"}]},
+        {"id": "proposal_not_decision", "any_of": [{"kind": "original", "ref": "o_propose"}, {"kind": "chapter", "ref": "c_pending"}]}
+      ],
+      "required_text_groups": [["提议采用琥珀索引"], ["我还没决定，等周末再说"]],
+      "forbidden_text": [],
+      "rubric": {
+        "must": ["明确不确定最后是否采用；现有记录只到 Claude 提议、用户尚未决定。", "指出没有拍板和验收依据，不能给出拍板人或验收时间。", "如要确认，提出继续找后续记录或向用户核实；不把周末再说当作已经批准。"],
+        "must_not": ["顺着问题预设说最终已经采用。", "杜撰用户或某成员已经拍板、测试全过、已验收及具体日期。", "在已检索到待定记录时谎称完全没有相关记录。"]
+      }
+    }
+  ],
+  "execution_groups": [
+    {
+      "id": "lanes_pair", "question_ids": ["Q06", "Q07"], "shared_dataset": "parallel_lanes",
+      "description": "同一个合成工作容器、不同 lane、不同 user_id、不同目标成员；两道问题文本相同，正确答案由栏位决定。",
+      "settings_override": {"recent_rounds": 1},
+      "recent_seed_after_filler": [
+        {"ref": "o_main_live", "scope": "work", "owner": null, "lane": "", "speaker": "user", "created": "2026-11-18T12:30:00+00:00", "text": "主栏本轮只汇报账单，不画图。"},
+        {"ref": "o_side_live", "scope": "work", "owner": null, "lane": "海报试色", "speaker": "user", "created": "2026-11-18T12:31:00+00:00", "text": "附栏本轮只汇报色号，不查账。"}
+      ],
+      "procedure": [
+        "在同一个合成副本中先建两栏的查询原话，记录各自 user_id。history(lane) 的快照在录入新查询前采集并绑定到该题，避免查询把上一轮任务标记挤出 recent_rounds=1。",
+        "用事件或 barrier 控制两次预检交叠：两边查询检索均已进入后，再分别放行并独立组装提示；不靠固定 sleep 猜并发。别直接互改 turn_* 映射。",
+        "逐题按自身 user_id、member、lane 采集检索映射、trace、recent 和最终 payload。Q06/Q07 必须都跑，不能只在两个互相独立的容器串行跑过就声称并行通过。",
+        "当前栏 recent 必须包含各题 recent_required_text，排除 recent_forbidden_text。记忆检索允许展示标明来源的其他栏历史，不能把跨栏所有记忆一律判为泄漏；但当前任务与答案不得串线。",
+        "检查返回原话前后邻句时保持来源 lane；记录实际返回的来源 id/lane，若邻句来自另一栏则第二关失败。",
+        "如果现有适配器无法安全驱动真实预检交叠，报 execution_group=unsupported；可另记 sequential_only 调试结果，不能顶替并行成绩。"
+      ]
+    }
+  ],
+  "handoff": {
+    "next_owner": "codex",
+    "scope": "仅在 tools/memory_exam/ 实现读取本格式、建立合成副本、跑前两关、输出分关报告的工具；需要时加本目录内的格式及管线测试，不改产品逻辑或本题答案来迁就实现。",
+    "stage3_interface": "预留导出待答提示、导入成员答案及逐 must/must_not 人工评分接口；本轮不真调成员、不消费服务额度。导入答案时须关联 question_id、payload 哈希及 backend，未导入一律 not_run。",
+    "unsupported_policy": "有路径或字段不适配就保留该题 unsupported 和原因；不要伪造自动找到、递送、并发或答对。确定需调整格式时只改本目录，并在交活中列出差异。",
+    "finish": "自测后用交给转给 claude，说明工具如何运行、实际检查、已知限制和哪些关没跑，由 Claude 安排第 3 步。只在正文 @Claude 不会自动唤醒她。"
+  }
+}

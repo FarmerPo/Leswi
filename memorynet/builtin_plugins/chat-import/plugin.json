@@ -1,0 +1,10 @@
+{
+  "id": "chat-import",
+  "name": "聊天记录导入",
+  "type": "capability",
+  "capability": "chat_import",
+  "description": "本地辨认聊天导出文件，批量整理会话、原发言人、时间和包内媒体。",
+  "touches": ["只读取用户选中的导出文件", "按选择生成可导入的聊天整理包"],
+  "costs": false,
+  "network": false
+}

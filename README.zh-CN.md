@@ -210,6 +210,28 @@ https://github.com/user-attachments/assets/8cc473da-8f23-40fa-ba7a-ada26d1410a3
 
 ---
 
+## 从源码运行
+
+Leswi 以 [Apache License 2.0](LICENSE) 开源。普通使用直接装安装包就行；想自己跑或改代码（Windows）：
+
+```powershell
+git clone https://github.com/FarmerPo/Leswi.git
+cd Leswi
+py -3.15 -m pip install mcp cryptography pyjwt numpy
+py -3.15 -B -m memorynet.app          # 或双击 START_MemoryNet.cmd
+py -3.15 -B -m memorynet.testrun      # 跑全套测试
+```
+
+| 文件夹 | 放的是什么 |
+|---|---|
+| `memorynet/` | 软件本体：Python 后端、`webui/` 界面、内置插件和音色 |
+| `tests/` | 单元测试和界面测试 |
+| `tools/` | 安装包构建（`build_ordinary.py`、Inno Setup 脚本）和开发工具 |
+
+语音、联网搜索、浏览器工具要另外的组件，安装包会自动下载，清单见 `tools/ordinary_files.json` 和 `tools/ordinary_voice_files.json`。
+
+---
+
 ## 常见问题
 
 <details>
@@ -261,4 +283,5 @@ https://github.com/user-attachments/assets/8cc473da-8f23-40fa-ba7a-ada26d1410a3
   <a href="https://github.com/FarmerPo/Leswi/releases/latest">下载 Windows 版</a>
 </p>
 
-<sub>Claude、GPT、DeepSeek 等名称归各自公司所有，Leswi 与它们没有隶属关系。</sub>
+<sub>以 [Apache 2.0](LICENSE) 开源。第三方部分保留各自的许可证，列在 [NOTICE](NOTICE) 里；院子里万代南梦宫的动作数据是 CC BY-NC 4.0，不能商用。<br>
+Claude、GPT、DeepSeek 等名称归各自公司所有，Leswi 与它们没有隶属关系。</sub>
