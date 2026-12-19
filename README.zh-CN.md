@@ -15,7 +15,7 @@
   <a href="README.md">English</a>
 </p>
 
-<p align="center"><sub>0.1.297 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名</sub></p>
+<p align="center"><sub>0.1.297 · Windows 10 / 11（64 位）· 约 717 MB · 安装包未签名 · <a href="https://farmerpo.github.io/Leswi/code-signing.html">代码签名政策（Code signing policy）</a></sub></p>
 
 ## 演示视频
 

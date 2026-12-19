@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 代码签名政策页，SignPath Foundation 申请要求（signpath.org/terms）。中文写在 data-zh 里，切换同首页。 -->
+<title data-zh="代码签名政策 · Leswi">Code signing policy · Leswi</title>
+<meta name="description" content="How Leswi installers are built and signed, who approves each release, and what the app sends over the network." data-zh="Leswi 安装包怎样构建和签名、谁批准每次发布，以及软件会往网络发送什么。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="lang.js" defer></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="index.html">
+      <img src="icon.svg" alt="" width="24" height="24">
+      <span>Leswi</span>
+    </a>
+    <nav class="top-nav">
+      <a href="index.html" data-zh="首页">Home</a>
+      <a href="https://github.com/FarmerPo/Leswi" data-zh="源码">Source</a>
+    </nav>
+    <a class="btn btn-small" href="https://github.com/FarmerPo/Leswi/releases/latest" data-release-link data-zh="下载">Download</a>
+    <button class="lang" type="button" id="lang-toggle" aria-label="切换到中文" data-zh-aria="Switch to English" data-zh="EN">中文</button>
+  </div>
+</header>
+
+<main class="block doc">
+  <div class="wrap">
+    <h1 data-zh="代码签名政策">Code signing policy</h1>
+
+    <p class="note" data-zh="现状：Leswi 正在申请 SignPath Foundation 的免费开源代码签名。获批之前发布的安装包都没有签名。">Status: Leswi is applying for free open-source code signing from SignPath Foundation. Installers released before approval are not signed.</p>
+
+    <p data-zh="免费代码签名由 <a href=&quot;https://about.signpath.io&quot;>SignPath.io</a> 提供，证书由 <a href=&quot;https://signpath.org&quot;>SignPath Foundation</a> 颁发。">Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+
+    <h2 data-zh="签什么">What gets signed</h2>
+    <p data-zh="只签 Leswi 自己的 Windows 安装包。安装包由公开仓库 <a href=&quot;https://github.com/FarmerPo/Leswi&quot;>FarmerPo/Leswi</a> 里的工作流 <code>.github/workflows/build-installer.yml</code> 在 GitHub Actions 上从源码构建；本机打的包不送签。构建要用的 Python、Node、Inno Setup 等工具都从官方地址下载，并按仓库里钉住的 SHA-256 核对，对不上就停止构建。">Only Leswi's own Windows installers are signed. They are built from source on GitHub Actions by the workflow <code>.github/workflows/build-installer.yml</code> in the public repository <a href="https://github.com/FarmerPo/Leswi">FarmerPo/Leswi</a>. Builds made on a personal computer are never submitted for signing. Build tools such as Python, Node and Inno Setup are downloaded from their official sources and checked against SHA-256 digests pinned in the repository; any mismatch stops the build.</p>
+    <p data-zh="安装包里带的第三方组件保留各自的许可证，列在 <a href=&quot;https://github.com/FarmerPo/Leswi/blob/main/NOTICE&quot;>NOTICE</a> 里。">Third-party components shipped in the installer keep their own licenses, listed in <a href="https://github.com/FarmerPo/Leswi/blob/main/NOTICE">NOTICE</a>.</p>
+
+    <h2 data-zh="团队角色">Team roles</h2>
+    <dl class="roles">
+      <dt data-zh="提交者和审核者">Committers and reviewers</dt>
+      <dd><a href="https://github.com/FarmerPo">FarmerPo</a></dd>
+      <dt data-zh="批准者">Approvers</dt>
+      <dd><a href="https://github.com/FarmerPo">FarmerPo</a></dd>
+    </dl>
+    <p data-zh="外部贡献（pull request）要经审核者看过才能合入。每一次签名请求都由批准者在 SignPath 上手动批准。团队成员在 GitHub 和 SignPath 上都开启了两步验证。">Outside contributions (pull requests) are merged only after a reviewer has checked them. Every signing request is approved manually by an approver on SignPath. Team members use multi-factor authentication on both GitHub and SignPath.</p>
+
+    <h2 data-zh="隐私">Privacy</h2>
+    <p data-zh="Leswi 没有遥测、统计或崩溃上报。聊天记录、记忆和设置都存在你自己的电脑上。除了下面列出的情况，这个程序不会向其他联网系统传送任何信息，除非使用者明确要求。">Leswi has no telemetry, analytics or crash reporting. Your chats, memory and settings stay on your own computer. Apart from the cases listed below, this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+    <ul>
+      <li data-zh="<b>检查更新（自动）</b>：启动后约 30 秒、之后每 6 小时，Leswi 向 GitHub 公开接口查询 Leswi 和 Codex 的最新发布版本，并运行你已安装的 AI 命令行工具的版本命令。这些请求不含你的聊天内容，GitHub 会看到你的 IP 地址。"><b>Update checks (automatic):</b> about 30 seconds after start and every 6 hours after that, Leswi asks GitHub's public API for the latest Leswi and Codex releases, and runs the version command of AI command-line tools you have installed. These requests contain none of your chats; GitHub sees your IP address.</li>
+      <li data-zh="<b>AI 服务</b>：你发给成员的消息，以及成员回答时需要的记忆，会发到你配置的服务商（例如 Anthropic、OpenAI、DeepSeek），适用各服务商自己的隐私政策。成员干活时也可能上网搜索、打开网页（经 DuckDuckGo、Bing 或服务商自带的搜索），搜索词会发给这些服务。本机模型不联网。"><b>AI providers:</b> the messages you send to members, and the memory they need to answer, go to the providers you set up (for example Anthropic, OpenAI or DeepSeek) under each provider's own privacy policy. While working, members may also search the web and open pages (through DuckDuckGo, Bing or the provider's own search); the search terms go to those services. Local models do not use the network.</li>
+      <li data-zh="<b>你开启或同意后才会发生的</b>：从 Hugging Face（或其镜像 hf-mirror.com）下载本机记忆检索模型；默认关闭的「在线素材」从 Bing、Wikimedia Commons、斗图啦取公开图片；画图；以及你自己装的插件，它们按各自的说明联网。"><b>Only after you turn it on or agree:</b> downloading the local memory-search model from Hugging Face (or its mirror hf-mirror.com); the "online material" option, off by default, which fetches public images from Bing, Wikimedia Commons and doutula.com; image generation; and plugins you install yourself, which use the network as they describe.</li>
+    </ul>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <span class="brand brand-quiet"><img src="icon.svg" alt="" width="18" height="18">Leswi</span>
+    <span data-zh="以 Apache 2.0 开源。Claude、GPT、DeepSeek 等名称归各自公司所有，Leswi 与它们没有隶属关系。">Open source under Apache 2.0. Claude, GPT, DeepSeek and other names belong to their respective companies. Leswi is not affiliated with them.</span>
+  </div>
+</footer>
+
+</body>
+</html>
