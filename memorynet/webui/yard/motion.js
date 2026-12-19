@@ -1092,9 +1092,18 @@ function loopTravel(clip, c) {
   const ref = STAND0.hips || S0['DEF-hips'].p, mid = new V3(), n = 24;
   for (let i = 0; i < n; i++) { const ph = i / n; srcPose(clip, ph * (c.frames - 1) / c.fps, true); mid.add(swp('DEF-hips').sub(ref).sub(c.drift.clone().multiplyScalar(ph))); }
   c.mid = mid.divideScalar(n);
+  // (12-19: the walk moved from the motion capture to the library's own (CC0) walk, which walks on the spot: no travel
+  //  over the loop. How far it would go is read from its feet instead -- a planted foot slides back by one step while the
+  //  body goes on, and a loop is two steps: twice the farthest a foot goes forward and back.)
+  if (Math.hypot(c.drift.x, c.drift.z) < 1e-3 * ref.y) {
+    const lo = new V3(Infinity, 0, Infinity), hi = new V3(-Infinity, 0, -Infinity);
+    for (let i = 0; i < n; i++) { srcPose(clip, i / n * (c.frames - 1) / c.fps, true); const f = swp('DEF-foot.L').sub(swp('DEF-hips'));
+      lo.x = Math.min(lo.x, f.x); lo.z = Math.min(lo.z, f.z); hi.x = Math.max(hi.x, f.x); hi.z = Math.max(hi.z, f.z); }
+    c.stride = 2 * Math.max(hi.x - lo.x, hi.z - lo.z);
+  }
 }
 export function libSpeed(rig, clip, lib, rate) {          // how fast the library clip walks, in her units per second
   useLib(lib); const c = LIB.clips[clip]; if (!c) return 0;
   if (!c.drift || !c.mid) loopTravel(clip, c);
-  return Math.hypot(c.drift.x, c.drift.z) * (rig.hipY / S0['DEF-hips'].p.y) / c.duration * (rate || 1);
+  return (c.stride ?? Math.hypot(c.drift.x, c.drift.z)) * (rig.hipY / S0['DEF-hips'].p.y) / c.duration * (rate || 1);
 }

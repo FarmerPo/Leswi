@@ -66,7 +66,7 @@ class HomeCallTests(unittest.TestCase):
         names = homecall.actions(library)
         self.assertIn('挥手', names)
         self.assertGreater(len(names), 10)
-        for underneath in ('待机', '蹲着', '女走', '女走B', '普通走', '旧版走路', '原样走'):
+        for underneath in ('待机', '蹲着', '女走', '女走B', '旧版走路', '原样走'):
             self.assertNotIn(underneath, names)  # what she does underneath, not something she picks
         call = homecall.HomeRound(self.home, 'gpt', names)
         self.assertIn('没有这个动作', call.run('home_do', {'steps': [{'act': '女走'}]}))

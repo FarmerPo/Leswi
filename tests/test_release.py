@@ -20,7 +20,7 @@ from memorynet.paths import SOURCE, runtime_dir
 
 # The yard's bodies and motion clips (16 MB since 2026-11-07, when the yard moved into the package) say nothing about
 # publishing; each of these 80 tests copies the source several times, so they are left out of the copy.
-HEAVY = shutil.ignore_patterns('__pycache__', '*.bbmodel', '*.vrm', 'ual_clips*.json', 'bandai_clips.json', '*.webp')
+HEAVY = shutil.ignore_patterns('__pycache__', '*.bbmodel', '*.vrm', 'ual_clips*.json', '*.webp')
 
 
 def fake_source(root, failing_test=False, version_claim=None):

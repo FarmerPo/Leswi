@@ -283,5 +283,5 @@ py -3.15 -B -m memorynet.testrun      # 跑全套测试
   <a href="https://github.com/FarmerPo/Leswi/releases/latest">下载 Windows 版</a>
 </p>
 
-<sub>以 [Apache 2.0](LICENSE) 开源。第三方部分保留各自的许可证，列在 [NOTICE](NOTICE) 里；院子里万代南梦宫的动作数据是 CC BY-NC 4.0，不能商用。<br>
+<sub>以 [Apache 2.0](LICENSE) 开源。第三方部分保留各自的许可证，列在 [NOTICE](NOTICE) 里。<br>
 Claude、GPT、DeepSeek 等名称归各自公司所有，Leswi 与它们没有隶属关系。</sub>

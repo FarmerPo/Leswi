@@ -16,7 +16,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(yardmotions.names(), homecall.actions(LIBRARY))
         self.assertGreater(len(yardmotions.names()), 10)
         text = LIBRARY.read_text(encoding='utf-8')
-        for underneath in ('待机', '蹲着', '女走', '女走B', '普通走', '旧版走路', '原样走'):
+        for underneath in ('待机', '蹲着', '女走', '女走B', '旧版走路', '原样走'):
             self.assertIn(underneath, text)  # the library still has them
             self.assertNotIn(underneath, yardmotions.names())  # but they are not actions she picks
 

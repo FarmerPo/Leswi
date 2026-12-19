@@ -118,8 +118,6 @@ for (const [i, row] of ROSTER.entries()) {
   Object.assign(p, row);
 }
 await loadLibrary('./ual_clips_v3.json');
-// (motion capture, Bandai Namco Research Motiondataset-2, CC BY-NC 4.0 -- see 第三方动作/授权账本.md)
-try { await loadLibrary('./第三方动作/bandai_clips.json', 'bandai'); } catch (e) { console.warn('bandai clips not found', e); }
 for (const p of people) p.rig = makeRig(p);
 // A separate copy, with its own skeleton, texture and clock; never one of the members.
 const avatar = await load('Codex_v4p_kf.bbmodel', new THREE.Vector3()); people.pop();

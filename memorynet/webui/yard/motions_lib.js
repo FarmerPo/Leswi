@@ -52,13 +52,12 @@ export const MOTIONS = {
     { t: 14.6, 重心: -0.7, 胸歪: -1.5, 头歪: -3, 头转: -2 },
     { t: 16, 重心: 0.75, 胸歪: 1.5, 头歪: 3, 头转: 3, 头点: 0, 左手到程度: 0 } ] },
   蹲着:   { layer: 'base', kind: 'lib', clip: 'Crouch_Idle_Loop', style: { 幅度: 0.7 } },
-  // (2026-11-05, user: licensed motions may be used directly) motion capture of a woman walking and running in a feminine
-  // style -- Bandai Namco Research Motiondataset-2, CC BY-NC 4.0 (see 第三方动作/授权账本.md). Only v2.7's light rules on
-  // top: a thigh never forward past the skirt, the arms a little out from her sides (sleeves), the head held fairly steady.
-  // (user: "the walk is as fast as a run" -- played at 0.75, then (user: "slower by half again") 0.375: a slow stroll, the steps and the moving matched)
-  女走:   { layer: 'base', kind: 'lib', lib: 'bandai', clip: '女走_Loop', walk: true, rate: 0.375, style: { 大腿最多: 30, 胳膊离身: 6, 头稳: 0.5, 头低: 0, 脚往里: 3 } },
-  女走B:  { layer: 'base', kind: 'lib', lib: 'bandai', clip: '女走2_Loop', walk: true, rate: 0.375, style: { 大腿最多: 30, 胳膊离身: 6, 头稳: 0.5, 头低: 0, 脚往里: 3 } },
-  普通走: { layer: 'base', kind: 'lib', lib: 'bandai', clip: '普通走_Loop', walk: true, style: { 大腿最多: 30, 胳膊离身: 6, 头稳: 0.5, 头低: 0, 脚往里: 3 } },
+  // (2026-11-05: these were motion capture -- Bandai Namco Research, CC BY-NC 4.0. 12-19, user: Leswi went open source
+  //  under Apache 2.0, so the non-commercial motions were taken out and replaced by the library's own CC0 walks.) Only
+  //  v2.7's light rules on top: a thigh never forward past the skirt, the arms a little out from her sides (sleeves), the
+  //  head held fairly steady. (user: "the walk is as fast as a run" -- a slow stroll: played at 0.46, the same pace as before)
+  女走:   { layer: 'base', kind: 'lib', clip: 'Walk_Formal_Loop', walk: true, rate: 0.46, style: { 大腿最多: 30, 胳膊离身: 6, 头稳: 0.5, 头低: 0, 脚往里: 3 } },
+  女走B:  { layer: 'base', kind: 'lib', clip: 'Walk_Loop', walk: true, rate: 0.46, style: { 大腿最多: 30, 胳膊离身: 6, 头稳: 0.5, 头低: 0, 脚往里: 3 } },
   // (to compare: v2.7's way on the new body, and the library's walk untouched)
   旧版走路: { layer: 'base', kind: 'gait', clip: 'Walk_Loop', walk: true, maxFwd: 30, arm: 20, elbow: 14, out: 24, lean: 0.25, twist: 4 },
   原样走:   { layer: 'base', kind: 'lib', clip: 'Walk_Loop', walk: true },
@@ -148,11 +147,26 @@ export const MOTIONS = {
     { t: 1.05, 胸歪: -10, 头歪: -12, 左肩外: -5, 右肩外: 5 },
     { t: 2.1, 胸歪: 10, 头歪: 12, 左肩外: 5, 右肩外: -5 } ] },
 
-  // ---- motion capture gestures (Bandai Namco Research Motiondataset-2, feminine style, CC BY-NC 4.0); upper body only, so
-  // she can do them standing or walking
-  女挥手:   { kind: 'lib', lib: 'bandai', clip: '女挥手', loop: false, mask: 'upper' },
-  女举手:   { kind: 'lib', lib: 'bandai', clip: '女举手', loop: false, mask: 'upper' },
-  女双手挥: { kind: 'lib', lib: 'bandai', clip: '女双手挥', loop: false, mask: 'upper' },
+  // ---- (12-19) the three small greetings, written in joint words in place of the motion capture ones (CC BY-NC, taken
+  // out); arms and head only, so she can do them standing or walking
+  女挥手: { kind: 'words', len: 2.4, keys: [
+    { t: 0, 右肩外: 0, 右肩前: 0, 右肘侧: 0, 头歪: 0 },
+    { t: 0.45, 右肩外: 40, 右肩前: 20, 右肘侧: 125, 头歪: 5, 表情: 'smile' },
+    { t: 0.7, 右肘侧: 108 }, { t: 0.95, 右肘侧: 132 }, { t: 1.2, 右肘侧: 108 }, { t: 1.45, 右肘侧: 132 }, { t: 1.7, 右肘侧: 120 },
+    { t: 1.9, 右肩外: 40, 右肩前: 20, 头歪: 5 },
+    { t: 2.4, 右肩外: 0, 右肩前: 0, 右肘侧: 0, 头歪: 0, 表情: 'calm' } ] },
+  女举手: { kind: 'words', len: 2.2, keys: [
+    { t: 0, 右肩外: 0, 右肩前: 0, 右肘侧: 0, 头点: 0, 头歪: 0 },
+    { t: 0.5, 右肩外: 155, 右肩前: 12, 右肘侧: 12, 头点: -4, 头歪: -4, 表情: 'smile' },
+    { t: 1.5, 右肩外: 155, 右肩前: 12, 右肘侧: 12, 头点: -4, 头歪: -4 },
+    { t: 2.2, 右肩外: 0, 右肩前: 0, 右肘侧: 0, 头点: 0, 头歪: 0, 表情: 'calm' } ] },
+  女双手挥: { kind: 'words', len: 2.4, keys: [
+    { t: 0, 左肩前: 0, 右肩前: 0, 左肩外: 0, 右肩外: 0, 左肘弯: 0, 右肘弯: 0, 头歪: 0 },
+    { t: 0.4, 左肩前: 35, 右肩前: 35, 左肩外: 14, 右肩外: 14, 左肘弯: 95, 右肘弯: 95, 头歪: 4, 表情: 'smile' },
+    { t: 0.65, 左肩外: 24, 右肩外: 6 }, { t: 0.9, 左肩外: 6, 右肩外: 24 }, { t: 1.15, 左肩外: 24, 右肩外: 6 },
+    { t: 1.4, 左肩外: 6, 右肩外: 24 }, { t: 1.65, 左肩外: 14, 右肩外: 14 },
+    { t: 1.9, 左肩前: 35, 右肩前: 35, 左肘弯: 95, 右肘弯: 95, 头歪: 4 },
+    { t: 2.4, 左肩前: 0, 右肩前: 0, 左肩外: 0, 右肩外: 0, 左肘弯: 0, 右肘弯: 0, 头歪: 0, 表情: 'calm' } ] },
 
   // ---- actions from the motion library
   说话:     { kind: 'lib', clip: 'Idle_Talking_Loop', loop: true, mask: 'upper' },
@@ -308,14 +322,14 @@ export const MOTIONS = {
 
 // ---- (user: "so many buttons, I can't tell what is from when") how the test page groups them, and where each comes from.
 // 来源: v2.7 = the first motions she passed (hand-written); 新写 = written later from the YSM / MMD notes; 动作库 = Quaternius
-// (CC0); 动捕 = Bandai Namco Research motion capture (CC BY-NC 4.0); 对比 = kept only to compare.
+// (CC0); 对比 = kept only to compare. (The 动捕 ones -- Bandai Namco Research, CC BY-NC 4.0 -- were taken out 12-19.)
 export const GROUPS = {
   // (11-05, user crossed out: 优雅站, 走路, both runs, 蹲着走, 鞠躬, 跳舞 and the whole 其他 row -- taken out of the library)
   底层: [
     ['站着', ['待机']],
     ['走', ['女走', '女走B']],
     ['蹲', ['蹲着']],
-    ['对比用', ['普通走', '旧版走路', '原样走'], true],
+    ['对比用', ['旧版走路', '原样走'], true],
   ],
   动作: [
     ['打招呼', ['女挥手', '女双手挥', '女举手', '打招呼', '挥手']],
@@ -333,10 +347,10 @@ export const NOTES = {
   坐沙发: '新写 · 11-05 · 走到沙发上离自己最近的空位坐下，可以几个人并排坐；没空位就坐椅子',
   拿书: '新写 · 11-05 · 走到书架或桌子前，右手拿一本书，之后一直拿在手上', 放回书: '新写 · 把手上的书放回它原来的地方',
   待机: '新写 · 11-05 · 重心压一脚、放松的脚踮起，隔一阵出神再换脚（YSM、MMD 笔记）；做动作时这些小动作停下',
-  女走: '动捕 · 女性化走路（第 1 段）· 放慢到 0.375 倍', 女走B: '动捕 · 女性化走路（第 2 段）· 放慢到 0.375 倍',
+  女走: '动作库 · 正式走路 · 放慢到 0.46 倍（12-19 换下动捕）', 女走B: '动作库 · 普通走路 · 放慢到 0.46 倍（12-19 换下动捕）',
   蹲着: '动作库',
-  普通走: '对比 · 动捕普通风格走路', 旧版走路: '对比 · v2.7 的做法搬到新身体', 原样走: '对比 · 动作库原样',
-  女挥手: '动捕 · 手抬到肩旁小小地摇', 女双手挥: '动捕 · 两手在胸前摇', 女举手: '动捕 · 举起右手',
+  旧版走路: '对比 · v2.7 的做法搬到新身体', 原样走: '对比 · 动作库原样',
+  女挥手: '新写 · 12-19 · 手抬到肩旁小小地摇', 女双手挥: '新写 · 12-19 · 两手在胸前摇', 女举手: '新写 · 12-19 · 举起右手',
   打招呼: '新写 · 照 YSM 笔记', 挥手: 'v2.7',
   点头: 'v2.7', 摇头: 'v2.7',
   笑而不语: '新写 · 一手捂嘴、一手横在身前', 叉腰: '新写', 出神: '新写 · 手到脸边、头转开', 摇摇: '新写 · 两手在小腹前、左右摇',

@@ -271,5 +271,5 @@ Leswi checks this repository's Releases in the background and only lets you know
   <a href="https://github.com/FarmerPo/Leswi/releases/latest">Download for Windows</a>
 </p>
 
-<sub>Licensed under [Apache 2.0](LICENSE). Third-party parts keep their own licenses, listed in [NOTICE](NOTICE); the yard's Bandai Namco motion data is CC BY-NC 4.0 (non-commercial only).<br>
+<sub>Licensed under [Apache 2.0](LICENSE). Third-party parts keep their own licenses, listed in [NOTICE](NOTICE).<br>
 Claude, GPT, DeepSeek and other names belong to their respective companies. Leswi is not affiliated with them.</sub>
