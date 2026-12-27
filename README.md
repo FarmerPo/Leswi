@@ -15,7 +15,7 @@
   <a href="README.zh-CN.md">中文</a>
 </p>
 
-<p align="center"><sub>0.1.297 · Windows 10 / 11 (64-bit) · about 717 MB · installer not signed · <a href="https://farmerpo.github.io/Leswi/code-signing.html">Code signing policy</a></sub></p>
+<p align="center"><sub>0.1.300 · Windows 10 / 11 (64-bit) · Online 102.7 MB · Full 717.5 MB · installer not signed · <a href="https://farmerpo.github.io/Leswi/code-signing.html">Code signing policy</a></sub></p>
 
 ## Demo video
 
@@ -177,7 +177,7 @@ It doesn't just tell you how. It does it.
 
 ## Install and connect members
 
-1. Download `Leswi-Setup-0.1.297-x64.exe` from [Releases](https://github.com/FarmerPo/Leswi/releases/latest), run it and click "Next" through it. It installs into your user folder by default; no admin rights needed.
+1. Choose one installer from [Releases](https://github.com/FarmerPo/Leswi/releases/latest). The online installer (`Leswi-Setup-0.1.300-online-x64.exe`) downloads the memory search model (about 639 MB) if needed. The full installer (`Leswi-Setup-0.1.300-x64.exe`) includes the model. Run the installer and follow the prompts. It installs into your user folder by default; no admin rights needed.
 2. It asks whether to download the voice model (Qwen TTS), ticked by default. Untick it if you don't need read-aloud; you can add it later in Settings.
 3. On first launch you're asked to add your first AI member. Once it's connected, start chatting.
 
