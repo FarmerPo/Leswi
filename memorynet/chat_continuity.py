@@ -12,7 +12,7 @@ import time
 
 from . import chapters, claude_memory, connector_claude, connector_codex, connectors, lane_background, lanes, mcp_list, startnotes
 from .cli_tools import plugin_catalog, with_tools
-from .codex_guard import ShellGate
+from .codex_guard import ShellGate, literal_local_path
 from .connectors import CLIConnector, _kill
 from .local_model import _bind_to_us
 from .memory_channel import DENIED
@@ -181,7 +181,7 @@ class Session:
     def __init__(self, base, memory, executable, read, system, env, signature, guarded=False, *, deny_changes=False):
         self.base, self.signature = base, signature
         self.guarded = guarded
-        self.background_gate = None
+        self.background_gate = self.memory_dir = None
         self.seen, self.books, self.events = set(), {}, queue.Queue()
         self.project_material = {}
         self.user_id = self.turns = self.generation = self.completed_generation = 0
@@ -206,6 +206,9 @@ class Session:
                 permissions = settings.setdefault('permissions', {})
                 permissions.setdefault('ask', []).extend(['Write', 'Edit', 'Bash', 'PowerShell'])
                 configured.claude_memory_settings = json.dumps(settings)
+            memory_settings = json.loads(getattr(configured, 'claude_memory_settings', None) or '{}')
+            if memory_settings.get('autoMemoryEnabled') and memory_settings.get('autoMemoryDirectory'):
+                self.memory_dir = Path(memory_settings['autoMemoryDirectory']).resolve()
             argv = configured.args(root / 'last.txt', read=read, stream=True, system=path, live=True, guarded=guarded)
             flags = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
             self.process = spawn(connectors.cli_args(executable, argv, stdin=False), bind=_bind_to_us,
@@ -283,6 +286,17 @@ class Session:
         self.process.stdin.write((json.dumps(event, ensure_ascii=False) + '\n').encode('utf-8'))
         self.process.stdin.flush()
 
+    def _own_memory(self, hook):
+        inputs = hook.get('tool_input') if isinstance(hook, dict) else None
+        if not getattr(self, 'memory_dir', None) or hook.get('tool_name') not in ('Write', 'Edit') or not isinstance(inputs, dict):
+            return False
+        path = literal_local_path(inputs.get('file_path'))
+        try:
+            return bool(path) and path.suffix.lower() == '.md' and path == path.resolve() \
+                and path.parent == self.memory_dir
+        except (OSError, RuntimeError, ValueError):
+            return False
+
     def _control(self, event, gate):
         request = event.get('request') or {}
         subtype = request.get('subtype')
@@ -299,6 +313,10 @@ class Session:
                 if not reason and gate.state is not None:
                     self.background_gate = gate
                     launched = ident
+            elif self._own_memory(hook):
+                # The member's own memory folder sits in app data, outside every project (user 2026-12-22: "我本来想把
+                # 这条记进长期记忆，但软件拦下了项目外的写入"); it needs no project checkpoint or write card.
+                reason = ''
             else:
                 reason = gate.claude_tool(hook, updated)
             result = {'hookSpecificOutput': {'hookEventName': 'PreToolUse',

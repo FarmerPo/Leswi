@@ -18,6 +18,31 @@ from memorynet.gpt_tools import PROJECT_WRITE_TOOLS, ProjectTools
 
 
 class ProjectGateTests(Base):
+    def test_claude_writes_its_own_memory_folder_without_the_project_gate(self):
+        memory = self.root / 'work' / 'claude' / 'memory' / 'scope'
+        memory.mkdir(parents=True)
+        session = object.__new__(Session)
+        session._packet = Mock()
+        session.memory_dir = memory.resolve()
+        gate = Mock()
+        gate.claude_tool.return_value = '无法确认项目外的文件，本轮未写入。'
+
+        def check(tool, path):
+            session._control({'request_id': 'request', 'request': {'subtype': 'hook_callback',
+                'callback_id': 'project_guard', 'input': {'tool_name': tool, 'tool_input': {
+                    'file_path': str(path), 'content': 'x', 'old_string': 'a', 'new_string': 'b'}}}}, gate)
+            return session._packet.call_args.args[0]['response']['response']['hookSpecificOutput']['permissionDecision']
+
+        self.assertEqual(check('Write', memory / 'note.md'), 'allow')
+        self.assertEqual(check('Edit', memory / 'MEMORY.md'), 'allow')
+        gate.claude_tool.assert_not_called()
+        for tool, path in [('Write', memory / 'run.py'), ('Write', memory / 'deeper' / 'note.md'),
+                           ('Write', memory / '..' / 'note.md'), ('Write', memory.parent / 'note.md'),
+                           ('PowerShell', memory / 'note.md')]:
+            self.assertEqual(check(tool, path), 'deny', (tool, path))
+        session.memory_dir = None
+        self.assertEqual(check('Write', memory / 'note.md'), 'deny')
+
     def test_managed_background_keeps_the_foreground_gate_and_command_rewrites(self):
         self.stub_checkpoints()
         chat = self.make({'claude': self.python_cli('claude')})

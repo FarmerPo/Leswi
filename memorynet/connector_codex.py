@@ -477,6 +477,25 @@ def _fork_environment(connector, cwd, message, *, write, one_shot, draw, gate, r
     return time.strftime('\n\n[Windows · PowerShell · %Y-%m-%d UTC%z]')
 
 
+def _computer_app(params, calls):
+    """Only the native app permission prompt from a live local Computer Use call."""
+    meta = params.get('_meta')
+    if (params.get('mode') != 'form' or params.get('requestedSchema') != {'type': 'object', 'properties': {}}
+            or not isinstance(meta, dict) or meta.get('connector_id') != 'computer-use'
+            or meta.get('codex_approval_kind') != 'mcp_tool_call' or not isinstance(meta.get('callId'), str)):
+        return None
+    server = params.get('serverName')
+    if calls.get(meta['callId']) != (server, params.get('environmentId')):
+        return None
+    tool, display = meta.get('tool_params'), meta.get('tool_params_display')
+    if (not isinstance(tool, dict) or set(tool) != {'app'} or not isinstance(display, list) or len(display) != 1
+            or not isinstance(display[0], dict) or display[0].get('name') != 'app'):
+        return None
+    name, exe = display[0].get('value'), tool['app']
+    if all(isinstance(s, str) and s.strip() and s.isprintable() and len(s) <= 200 for s in (name, exe)):
+        return server, name, exe
+
+
 def app_turn(self, server, system, message, cwd, cancelled, activity, on_text, usage, journal, partial_text,
              *, paths=(), draw=False, drawn=None, collected=None, write=False, one_shot=False, gate=None, shell_gate=None,
              on_drawn=None, sample=None, seed=None):
@@ -485,6 +504,7 @@ def app_turn(self, server, system, message, cwd, cancelled, activity, on_text, u
     inbox = INBOX.get() if not draw else None
     proc, incoming, lines = server.process, server.events, []
     pending, offered, replies = {}, set(), {}
+    computer_calls, computer_decisions = {}, {}
     saved_pictures = set()
     thread_id, turn_id = server.thread_id, None
     resumed = bool(thread_id)
@@ -603,6 +623,19 @@ def app_turn(self, server, system, message, cwd, cancelled, activity, on_text, u
                 raise turn_failure('Codex 连接已关闭，没有收到本轮完成确认。')
             beat(cancelled)  # an import read counts silence from the last event, not from the start
             params = event.get('params') or {}
+            method = event.get('method')
+            if method == 'mcpServer/elicitation/request' and 'id' in event:
+                allowed = False
+                if (gate and not done and thread_id and params.get('threadId') == thread_id
+                        and turn_id and params.get('turnId') == turn_id and not cancelled.is_set()
+                        and (app := _computer_app(params, computer_calls))):
+                    if app not in computer_decisions:
+                        computer_decisions[app] = gate.confirm_computer_use(*app[1:])
+                    # App control can change files. Recheck the gate even for a repeat in this turn.
+                    allowed = computer_decisions[app] and not gate() and not cancelled.is_set()
+                write_packet({'id': event['id'], 'result': {'action': 'accept' if allowed else 'decline',
+                                                             'content': {} if allowed else None, '_meta': None}})
+                continue
             if params.get('threadId') and thread_id and params['threadId'] != thread_id:
                 continue
             event_turn = params.get('turnId') or (params.get('turn') or {}).get('id')
@@ -695,7 +728,15 @@ def app_turn(self, server, system, message, cwd, cancelled, activity, on_text, u
                 elif method == 'turn/steer' and result.get('turnId') == turn_id:
                     inbox.delivered(ids)
                 continue
-            method = event.get('method')
+            if gate and method in ('item/started', 'item/completed') and event_turn == turn_id:
+                item = params.get('item') or {}
+                if item.get('type') == 'mcpToolCall' and item.get('tool') == 'js':
+                    origin = item.get('server'), item.get('environmentId'), item.get('pluginId')
+                    if (method == 'item/started' and params.get('threadId') == thread_id and origin in (
+                            ('cua_repl', 'local', 'unified-computer-use@openai-bundled'), ('node_repl', None, None))):
+                        computer_calls[item['id']] = origin[:2]
+                    else:
+                        computer_calls.pop(item['id'], None)
             if method == 'error' and turn_id and event_turn == turn_id and params.get('willRetry') is False:
                 if task_clock.sleep_seconds() - before_sleep > task_clock.MIN_SLEEP:
                     problem = (params.get('error') or {}).get('message') or '连接未恢复，本轮没有完成。'

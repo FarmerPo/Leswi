@@ -117,7 +117,7 @@ KNOWN_CYCLES = (
 MAX_LINES = 1000
 # Already over the limit before B1; each may only shrink from the size recorded here, and leaves once it fits.
 OVERSIZED = {
-    'web': (1613, '界面后台：所有网页接口在一个文件里，B1 不拆，以后只许变小'),
+    'web': (1605, '界面后台：所有网页接口在一个文件里，B1 不拆，以后只许变小'),
     'homenet': (1110, '家园记忆库：B1 不拆，以后只许变小'),
     'chapters': (1038,'章节与书签：B1 不拆，以后只许变小'),
 }

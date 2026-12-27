@@ -1,4 +1,6 @@
 """Settings for how much each member is sent, and the per-round numbers to tune them by."""
+import pathlib
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
@@ -229,3 +231,53 @@ class SettingsView:
                 self.chat.label(r['member']), r['n'], f"{r['recent_n']:.0f} / {r['recent_c']:.0f}", f"{r['mem']:.0f}",
                 f"{r['prompt']:.0f}", f"{r['secs']:.1f}", pct(r['fetch_rate']), pct(r['fail_rate']),
                 pct(r['limit_rate']), pct(r['corrected_rate']) + (f"（{r['judged']} 轮）" if r['judged'] else ''), r['repeats']))
+
+
+def ask_computer_use(root, on_tk, gate, name, executable):
+    """Ask in a Leswi window whether this member may see and operate one app for this round (Codex computer use)."""
+    cancelled = gate.cancelled
+    if cancelled.is_set():
+        return False
+    who = f'{gate.chat.label(gate.member)}（{pathlib.Path(gate.project).name}）'
+    finished = threading.Event()
+    accepted = False
+
+    def show():
+        if finished.is_set() or cancelled.is_set():
+            finished.set()
+            return
+        win = tk.Toplevel(root)
+        win.title('Leswi · 电脑操作授权')
+        win.resizable(False, False)
+        win.attributes('-topmost', True)
+
+        def close(allow=False):
+            nonlocal accepted
+            accepted = allow
+            finished.set()
+            win.destroy()
+
+        def check():
+            if finished.is_set() or cancelled.is_set():
+                close()
+            else:
+                win.after(200, check)
+
+        win.protocol('WM_DELETE_WINDOW', close)
+        win.bind('<Escape>', lambda _: close())
+        ttk.Label(win, text=f'{who} 想查看和操作 {name}（{executable}）。\n\n'
+                  '允许后，成员可以读取整个应用的内容、点击和输入，包括浏览器的其他标签页。'
+                  '授权只在本轮有效，点击停止可提前结束。', wraplength=400, justify='left').pack(padx=24, pady=20)
+        ttk.Button(win, text='本轮允许', command=lambda: close(True)).pack(side='right', padx=(8, 24), pady=(0, 18))
+        deny = ttk.Button(win, text='拒绝', command=close)
+        deny.pack(side='right', pady=(0, 18))
+        deny.focus_set()
+        check()
+
+    try:
+        on_tk(show)
+        return finished.wait(60) and accepted and not cancelled.is_set()
+    except (tk.TclError, RuntimeError):
+        return False
+    finally:
+        finished.set()

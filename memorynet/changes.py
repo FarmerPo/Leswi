@@ -9,13 +9,9 @@ import tempfile
 import threading
 import time
 import uuid
-from . import build, prompt_locale as en
+from . import build, layers, preview, progress, release, worklog, prompt_locale as en
 from .codex_guard import claude_command, literal_local_path
-from . import layers
-from . import release
-from . import worklog, progress
 from .checkpoint import Shadow, diff, scan
-from . import preview
 from .paths import ORDINARY
 from .review_tests import run as run_review_tests
 
@@ -103,6 +99,10 @@ class ProjectGate:
 
     def _has_max_power(self):
         return self.chat._can_use_write_gate(self.member)
+
+    def confirm_computer_use(self, name, executable):
+        confirm = getattr(self.chat, 'confirm_computer_use', None)  # the window asks the user, see web
+        return bool(confirm) and not self.authorize() and confirm(self, name, executable) is True
 
     def authorize(self):
         with self.lock:

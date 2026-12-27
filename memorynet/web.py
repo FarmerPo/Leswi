@@ -201,6 +201,7 @@ class WebApp(web_spaces.SpaceSwitching, web_yard.YardApp, web_avatars.Avatars):
 
     def _watch_room(self, room):
         room.on_event = lambda kind, data, r=room: self.on_engine_event(kind, data, r)
+        room.confirm_computer_use = self.confirm_computer_use
         room.prompt_english = self.prompt_english
         room.viewed = lambda r=room: self.view is r
         room.prepare_home = (lambda: self.yard_engine()) if nohome.PRESENT else None
@@ -1207,6 +1208,10 @@ class WebApp(web_spaces.SpaceSwitching, web_yard.YardApp, web_avatars.Avatars):
         if 'error' in box:
             raise box['error']
         return box.get('value')
+
+    def confirm_computer_use(self, gate, name, executable):
+        from .settings_view import ask_computer_use
+        return self.root is not None and ask_computer_use(self.root, self.on_tk, gate, name, executable)
 
     def native(self, kind, title):
         from tkinter import filedialog

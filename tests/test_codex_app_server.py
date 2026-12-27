@@ -92,6 +92,36 @@ for line in sys.stdin:
     elif method == 'turn/start':
         out({'id': rid, 'result': {'turn': {'id': 'turn-1', 'status': 'inProgress'}}})
         event('turn/started', turn={'id': 'turn-1'})
+        if mode == 'computer':
+            def ask(rid, server='cua_repl', app='chrome.exe', name='Google Chrome', call=None, **overrides):
+                env = 'local' if server == 'cua_repl' else None
+                item = dict(type='mcpToolCall', id=rid, server=server, tool='js', environmentId=env,
+                            pluginId='unified-computer-use@openai-bundled' if server == 'cua_repl' else None)
+                event('item/started', turnId='turn-1', item=item)
+                meta = dict(callId=call or rid, codex_approval_kind='mcp_tool_call', connector_id='computer-use',
+                            tool_params={'app': app}, tool_params_display=[dict(name='app', value=name, display_name='App')],
+                            persist=['session', 'always'], riskLevel='high')
+                request = dict(threadId=thread, turnId='turn-1', serverName=server, environmentId=env,
+                               message='Allow Codex to use '+name+'?', mode='form', _meta=meta,
+                               requestedSchema={'type': 'object', 'properties': {}})
+                request.update(overrides)
+                out({'id': rid, 'method': 'mcpServer/elicitation/request', 'params': request})
+                reply = json.loads(sys.stdin.readline())
+                assert reply['id'] == rid
+                requests.append(reply)
+                event('item/completed', turnId='turn-1', item=item)
+            ask('other', server='other')
+            ask('old', turnId='turn-0')
+            ask('wrong-thread', threadId='thread-2')
+            ask('extra', requestedSchema={'type': 'object', 'properties': {'input': {'type': 'string'}}})
+            ask('url', mode='url')
+            ask('first')
+            ask('expired', call='first')
+            ask('remote', environmentId='remote')
+            ask('malformed', app='fake\nchrome.exe')
+            ask('again')
+            ask('different', server='node_repl', app='notepad.exe', name='Notepad')
+            trace.write_text(json.dumps(requests), encoding='utf-8')
         if mode == 'prefix-check':
             for typ in ('commandExecution', 'fileChange', 'permissions'):
                 out({'id': typ, 'method': 'item/'+typ+'/requestApproval',
@@ -221,6 +251,11 @@ class AppServerTests(unittest.TestCase):
         finally:
             progress.INBOX.reset(token)
         return json.loads((root / 'wire.json').read_text(encoding='utf-8'))
+
+    def test_computer_use_without_a_foreground_gate_is_declined(self):
+        wire = self.run_server('computer')
+        replies = [r['result']['action'] for r in wire if 'method' not in r]
+        self.assertEqual(replies, ['decline'] * 11)
 
     def test_cache_identity_only_for_a_known_ephemeral_foreground(self):
         key = '00110011-0011-0011-0011-001100110011'
@@ -448,6 +483,35 @@ class AppServerTests(unittest.TestCase):
 
 
 class CodexContinuityTests(Base):
+    def test_computer_use_requires_a_local_decision_for_each_app(self):
+        self.stub_checkpoints()
+        member = CLIConnector('codex', exe=sys.executable, model='fixture', timeout=10)
+        chat = self.make({'codex': member})
+        self.addCleanup(chat.codex_chats.close)
+        chat.set_power('codex', True)
+        script = self.root / 'server.py'
+        script.write_text(SERVER, encoding='utf-8')
+        trace = self.root / 'wire.json'
+        env = dict(os.environ, LESWI_FAKE_MODE='computer', LESWI_FAKE_LOG=str(trace), CODEX_HOME=str(self.root / 'home'))
+        with (patch.object(member, 'env', return_value=env),
+              patch.object(connectors, 'cli_args', side_effect=lambda _exe, args, **_: [sys.executable, '-I', str(script), *args]),
+              patch.object(chat, 'confirm_computer_use', create=True, side_effect=[True, False, False, True]) as ask):
+            for first, other in [('accept', 'decline'), ('decline', 'accept')]:
+                result = chat.send('@Codex 操作一下应用', targets=['codex'])['codex']
+                self.assertEqual(result.get('text'), 'done', result)
+                replies = [r for r in json.loads(trace.read_text(encoding='utf-8')) if 'method' not in r]
+                self.assertEqual([r.get('result') for r in replies],
+                                 [dict(action=a, content={} if a == 'accept' else None, _meta=None)
+                                  for a in ['decline'] * 5 + [first] + ['decline'] * 3 + [first, other]])
+            self.assertEqual([c.args[1:3] for c in ask.call_args_list],
+                             [('Google Chrome', 'chrome.exe'), ('Notepad', 'notepad.exe')] * 2)
+            chat.set_power('codex', False)
+            result = chat.send('@Codex 只看一下', targets=['codex'])['codex']
+            self.assertEqual(result.get('text'), 'done', result)
+            self.assertEqual(ask.call_count, 4)
+            replies = [r for r in json.loads(trace.read_text(encoding='utf-8')) if 'method' not in r]
+            self.assertEqual([r['result']['action'] for r in replies], ['decline'] * 11)
+
     def test_project_read_reply_is_saved_and_finishes_while_real_writes_show_host_check(self):
         member = CLIConnector('codex', exe=sys.executable, model='fixture', timeout=10)
         chat = self.make({'codex': member})
